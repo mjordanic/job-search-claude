@@ -1,0 +1,15 @@
+# Personal data: its own private git repo (see README)
+/data/
+
+# local tools
+.lavish/
+.claude/scheduled_tasks.lock
+.claude/settings.local.json
+__pycache__/
+.DS_Store
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.build.log

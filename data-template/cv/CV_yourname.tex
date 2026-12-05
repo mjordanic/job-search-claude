@@ -1,0 +1,89 @@
+% ATS-friendly CV - YOUR NAME (example master CV: replace all content, keep the structure)
+% Single column, standard section names, no tables/graphics/icons,
+% real Unicode text layer (glyphtounicode) so parsers extract text cleanly.
+% Compile with: scripts/build_pdf.sh data/cv/CV_yourname.tex
+\documentclass[10pt,a4paper]{article}
+
+\input{glyphtounicode}
+\pdfgentounicode=1
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=1.8cm,top=1.5cm,bottom=1.5cm]{geometry}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[hidelinks,pdfusetitle]{hyperref}
+\usepackage{xcolor}
+\usepackage{needspace}
+
+\hypersetup{
+  pdftitle={Your Name - Machine Learning Engineer - CV},
+  pdfauthor={Your Name},
+  pdfsubject={Curriculum Vitae},
+  pdfkeywords={Machine Learning, Python, PyTorch, MLOps}
+}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\linespread{1.03}
+
+\definecolor{accent}{RGB}{20,50,100}
+
+\titleformat{\section}{\large\bfseries\color{accent}\uppercase}{}{0pt}{}[\vspace{1pt}\titlerule]
+\titlespacing*{\section}{0pt}{8pt}{4pt}
+
+\setlist[itemize]{leftmargin=1.2em,label=\textbullet,itemsep=1.5pt,topsep=2pt,parsep=0pt}
+
+% \job{Title}{Company}{Location}{Dates}
+\newcommand{\job}[4]{%
+  \needspace{4\baselineskip}\textbf{#1} \hfill #4\\
+  #2 \textbar{} #3\par\vspace{1pt}}
+
+\begin{document}
+
+% ---------------- HEADER ----------------
+\begin{center}
+  {\LARGE\bfseries Your Name}\\[3pt]
+  {\large Machine Learning Engineer}\\[4pt]
+  City, Country \textbar{}
+  \href{mailto:you@example.com}{you@example.com} \textbar{}
+  \href{https://example.com}{example.com}\\
+  \href{https://www.linkedin.com/in/your-profile/}{linkedin.com/in/your-profile} \textbar{}
+  \href{https://github.com/your-handle}{github.com/your-handle}
+\end{center}
+
+% ---------------- SUMMARY ----------------
+\section{Summary}
+Machine Learning Engineer with N years of experience ... (3--4 lines: your strongest themes, the
+kind of systems you build, and the domains you know).
+
+% ---------------- EXPERIENCE ----------------
+\section{Professional Experience}
+\job{Senior Machine Learning Engineer}{Example Company}{Remote}{2022 -- Present}
+\begin{itemize}
+  \item Built ... that ... resulting in ... (concrete, with numbers you can defend).
+  \item Designed ...
+\end{itemize}
+
+\job{Machine Learning Engineer}{Previous Company}{City, Country}{2019 -- 2022}
+\begin{itemize}
+  \item ...
+\end{itemize}
+
+% ---------------- PROJECTS ----------------
+\section{Selected Projects}
+\textbf{Project name} -- one line on what it does; stack; link \href{https://example.com}{example.com}.
+
+% ---------------- EDUCATION ----------------
+\section{Education}
+\job{MSc in Computer Science}{Example University}{City, Country}{2017 -- 2019}
+
+% ---------------- SKILLS ----------------
+\section{Skills}
+\textbf{Languages:} Python, SQL \quad
+\textbf{ML:} PyTorch, scikit-learn \quad
+\textbf{Infrastructure:} Docker, AWS
+
+\end{document}

@@ -1,0 +1,57 @@
+# Step 1: Find jobs
+
+Goal: a short list of **remote** roles that fit `data/profile/profile.md`, scored and deduplicated.
+
+## Sources (in this order)
+0. **LinkedIn job alerts in Gmail**: run `instructions/1b_linkedin_alerts.md` first; its
+   resolved jobs join the candidate list below (`source=linkedin-alert`).
+1. **Remote job boards** (web search + fetch; browser if a page needs JavaScript):
+   - https://remoteok.com (tags: ai, machine-learning, llm)
+   - https://weworkremotely.com (Programming / Data categories)
+   - https://wellfound.com/jobs (filter Remote + company stage; good for startups)
+   - https://www.workingnomads.com, https://remotive.com, https://euremotejobs.com
+   - https://jobs.ashbyhq.com, https://boards.greenhouse.io, https://jobs.lever.co: search
+     `site:jobs.ashbyhq.com "remote" "AI engineer"` etc.
+2. **Hacker News "Ask HN: Who is hiring?"**: latest monthly thread; filter "REMOTE" + EU/worldwide.
+3. **Target companies** from the profile: check their careers pages directly.
+4. **LinkedIn**: never accessed directly. Alerts come via Gmail (source 0). If the user pastes a
+   LinkedIn link, take company + title from their message and find the posting elsewhere
+   (`1b_linkedin_alerts.md`, step 3).
+
+Search terms: use the role titles in `data/profile/profile.md` combined with "remote" and
+"Europe", "EMEA", "worldwide", or "CET", and, if allowed, "remote US" / "United States" and
+single European countries (e.g. "remote UK", "remote Germany", "remote Netherlands")
+if `data/profile/profile.md` puts country-restricted remote roles in scope (B2B contracts).
+
+## Target companies
+Listed in `data/profile/profile.md` ("Target companies"); check each careers page every run.
+
+## Procedure
+1. Read `data/applications.csv`; build the set of already-seen URLs/company+role pairs.
+2. Collect 20–40 candidate postings. For each, open the posting itself (not just the board
+   snippet) and extract: company, role, URL, location/remote rules, posting date,
+   must-have requirements, nice-to-haves, salary (if given), apply channel (email / ATS / form).
+3. Drop: duplicates, postings older than ~30 days, anything hitting a **hard filter**.
+   When remote eligibility is unclear (e.g. "Remote" with no region), keep it, but mark it `remote: unclear`.
+   Remote limited to the US or to one European country, if the profile allows it: keep it and mark it
+   `remote: <country> only (B2B)`, unless it hits a legal-reason hard filter (citizenship,
+   clearance, export control, "no contractors / W-2 only", etc.). Score it like any other remote role.
+4. Quick company check (1–2 searches): stage / funding, size, domain, anything alarming (layoffs, shutdown).
+5. Score each with the rubric in `data/profile/profile.md`. Be honest; a 60 is fine.
+6. Write `data/shortlists/YYYY-MM-DD.md`:
+
+```markdown
+# Shortlist YYYY-MM-DD
+| # | Score | Company (stage) | Role | Remote | Salary | Apply via | Link |
+|---|---|---|---|---|---|---|---|
+| 1 | 84 | Acme (Series A, health AI) | Senior AI Engineer | EU remote | €110–130k | Ashby form | url |
+
+## 1. Acme: Senior AI Engineer (84)
+- Why it fits: … (map 3–5 requirements to concrete experience)
+- Gaps / risks: …
+- Remote rules: …
+```
+
+7. Append rows with score ≥ 65 to `data/applications.csv` with status `shortlisted`
+   (others with status `skipped`, a one-line reason in `notes`, so they're not re-found).
+8. Report: the top 5 with score, one-line reason, and link.

@@ -1,0 +1,62 @@
+% Cover letter template. Copy to data/templates/cover_letter.tex and replace YOUR NAME, city, email and links.
+% Tailored for: {{ROLE}}, {{COMPANY}}
+% Same look as the CV. One page. Compile with: scripts/build_pdf.sh <this file>
+\documentclass[11pt,a4paper]{article}
+
+\input{glyphtounicode}
+\pdfgentounicode=1
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.2cm,top=1.8cm,bottom=1.8cm]{geometry}
+\usepackage[hidelinks,pdfusetitle]{hyperref}
+\usepackage{xcolor}
+
+\hypersetup{
+  pdftitle={Your Name - Cover Letter - {{ROLE}} - {{COMPANY}}},
+  pdfauthor={Your Name},
+  pdfsubject={Cover Letter}
+}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{8pt}
+\linespread{1.08}
+\definecolor{accent}{RGB}{20,50,100}
+
+\begin{document}
+
+% ---------------- HEADER (matches CV) ----------------
+\begin{center}
+  {\LARGE\bfseries Your Name}\\[3pt]
+  City, Country \textbar{}
+  \href{mailto:you@example.com}{you@example.com} \textbar{}
+  \href{https://example.com}{example.com} \textbar{}
+  \href{https://www.linkedin.com/in/your-profile/}{LinkedIn}
+\end{center}
+{\color{accent}\rule{\linewidth}{0.6pt}}
+
+\today
+
+{{COMPANY}}\\
+Re: {{ROLE}}
+
+Dear {{COMPANY}} team,
+
+% Paragraph 1: why this company and role (one concrete detail from research).
+PARAGRAPH 1
+
+% Paragraph 2: two or three proofs mapped to their top requirements, with numbers or links.
+PARAGRAPH 2
+
+% Paragraph 3: the main gap, addressed honestly, or remote / time-zone logistics.
+PARAGRAPH 3
+
+% Paragraph 4: short close.
+PARAGRAPH 4
+
+Best regards,\\[4pt]
+Your Name
+
+\end{document}
