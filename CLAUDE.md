@@ -68,8 +68,9 @@ Read this file fully before doing anything in this folder.
 - **Never use `update_draft` on a draft with attachments**: it silently removes them. To change
   such a draft, delete it and create a new one with the same files (`instructions/3_draft_and_notify.md`).
 - **No template placeholders go out.** Before a draft, form or answer is reported as ready,
-  delete the files the channel does not use (cover letter when none is requested, `answers.md`
-  when there is no form or questions), then run `scripts/check_placeholders.py` on the
+  delete the files the channel does not use (cover letter when step 2 section 4 did not apply,
+  i.e. the ad asks for none and the channel is not email; `answers.md` when there is no form
+  or questions), then run `scripts/check_placeholders.py` on the
   application folder (it flags `{{…}}`, "Your Name", example.com, `PARAGRAPH n`, `TODO`, leftover comments in `email.md`) and fix everything it finds.
 - **Skip anything matching the hard filters** in `data/profile/profile.md` (e.g. not remote).
 - Keep `data/applications.csv` up to date after every step (it is the single source of status).
