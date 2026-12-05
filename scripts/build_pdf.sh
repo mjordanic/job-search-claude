@@ -14,7 +14,7 @@ DIR="$(cd "$(dirname "$TEX")" && pwd)"
 BASE="$(basename "$TEX" .tex)"
 
 cd "$DIR"
-for pass in 1 2; do
+for _ in 1 2; do
   if ! pdflatex -interaction=nonstopmode -halt-on-error "$BASE.tex" > "$BASE.build.log" 2>&1; then
     echo "LaTeX error in $TEX, last lines of the log:" >&2
     grep -n -A3 '^!' "$BASE.build.log" | head -20 >&2 || tail -20 "$BASE.build.log" >&2
@@ -27,6 +27,8 @@ PDF="$DIR/$BASE.pdf"
 PAGES="?"
 if command -v pdfinfo >/dev/null 2>&1; then
   PAGES="$(pdfinfo "$PDF" | awk '/^Pages:/ {print $2}')"
+else
+  echo "WARNING: pdfinfo not found (install poppler: see README); page count NOT checked" >&2
 fi
 echo "Built: $PDF (pages: $PAGES)"
 
@@ -37,4 +39,6 @@ if command -v pdftotext >/dev/null 2>&1; then
   else
     echo "WARNING: little or no extractable text; check the text layer" >&2
   fi
+else
+  echo "WARNING: pdftotext not found (install poppler: see README); text layer NOT checked" >&2
 fi

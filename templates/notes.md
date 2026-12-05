@@ -9,6 +9,7 @@
 - Fit score: /100
 - Apply channel: email / ATS form / other: 
 - Contact (as published + where): 
+- Gmail draft id: 
 
 ## Job ad snapshot
 <!-- Paste the full ad text here; ads get taken down. -->
