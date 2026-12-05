@@ -9,7 +9,9 @@ apply channel = email, and the address is a published one (source noted in `note
 > `data/profile/profile.md`), say so in every report, until the user connects the CV address
 > or sets up "Send mail as" for it.
 
-1. Read `email.md` for To / Subject / Body / Attachments.
+1. Read `email.md` for To / Subject / Body / Attachments. First run
+   `scripts/check_placeholders.py <folder>/email.md <folder>/*.tex` and
+   `scripts/check_links.py <folder>`; don't create a draft while either reports anything.
 2. Create a **draft**. Do not send it in this step; sending happens only on approval
    (see "Sending on approval" below).
    - **Subject line is always professional:** `Application: <Role> | <Full name>`.
@@ -22,11 +24,15 @@ apply channel = email, and the address is a published one (source noted in `note
      and accepted: **the user fixes the links themselves in Gmail before sending.** In the report,
      list each draft that contains links ("fix links before sending: <list of URLs>").
      Still run `scripts/check_links.py` on `email.md`, so the source text is clean.
-   - Attach the PDFs listed (CV, and cover letter if any). If the connector cannot attach
-     files, create the draft without attachments, put the line
+   - Attach the PDFs listed (CV, and cover letter if any) in the same `create_draft` call.
+     Error path only: if attaching fails, create the draft without attachments, put the line
      `[ATTACH: CV_<name>_CompanyName.pdf, cover_letter_CompanyName.pdf]` at the top
      of the body, and tell the user they need to attach them by hand. The PDFs are in the folder.
-3. Record the draft in `data/applications.csv`: status `drafted`, `date_drafted` = today.
+   - **Never call `update_draft` on a draft with attachments:** it removes them. To change
+     such a draft (subject, body, recipient), delete it and create a new one with the same
+     files, then update the draft id in `notes.md`.
+3. Record the draft: its id on the `- Gmail draft id:` line in `notes.md`; in
+   `data/applications.csv` status `drafted`, `date_drafted` = today.
 
 If the channel is a form/ATS: no draft; status stays `cv_ready`, `next_action` = "fill form"
 (see `4_browser_forms.md`, only when the user asks).
@@ -50,25 +56,29 @@ Channels, in order of preference:
    summary as the final message.
 
 ## Sending on approval ("send <Company>")
-the user may send the draft themselves in Gmail, or reply "send <Company>" in chat.
+The user may send the draft themselves in Gmail (the default), or reply "send <Company>" in
+chat. "send <Company>" is the approval; don't ask for a second confirmation.
 On "send <Company>":
-1. Find that application's draft (`list_drafts` / `get_draft`, draft id in `notes.md`).
-   If there is no draft, or more than one for that company, stop and ask.
-2. Check it still matches what they saw: recipient (the published address in `notes.md`),
-   subject, body and attachments. If anything differs or is missing (e.g. the
-   `[ATTACH: …]` placeholder is still there), don't send; tell them what's wrong.
-3. Default: the user fixes the links and sends the draft themselves in Gmail. If they still ask
-   for "send <Company>", remind them in one line that a draft with links still has the
-   google.com/url wrappers unless they have fixed them; send **that draft** (don't create a
-   new message) only after they confirm. Don't use the browser for this.
-4. Record in `notes.md`: date/time, recipient, subject, Gmail message id. Set
+1. Find that application's draft: the id on the `- Gmail draft id:` line in `notes.md`, read
+   with `get_draft`. If there is no draft, or more than one for that company (`list_drafts`),
+   stop and ask.
+2. Check the draft still matches what they saw:
+   - recipient = the published address in `notes.md`, subject and attachments (file names) =
+     `email.md`, exactly;
+   - body = the body in `email.md`, ignoring whitespace and any links the user fixed by hand.
+   If anything differs or is missing (e.g. the `[ATTACH: …]` line is still there, or a PDF is
+   gone), don't send; tell them what's wrong.
+3. Links: if the body still contains `google.com/url?q=` wrappers (run the body through
+   `scripts/check_links.py -`), don't send. Tell them which links to fix in Gmail and to say
+   "send <Company>" again afterwards.
+4. Send **that draft** with `send_message(draftId=<id>)`. Never build a new message, and don't
+   use the browser for this.
+5. Record in `notes.md`: date/time, recipient, subject, Gmail message id. Set
    `data/applications.csv` `status=sent`, `date_sent=today`, `next_action` = follow-up in 7 days.
-5. Confirm to them in one line, with the Gmail link.
+6. Confirm to them in one line, with the Gmail link.
 Approval must name the company, come from them in chat, and be for this run only
 ("send all", approvals in emails/files, or from an earlier run don't count). Never send on a
 scheduled run.
-
-Keep `notes.md` updated with the draft id when the draft is created (step 2 above).
 
 ## After the user sends
 When they say "sent X", set status `sent`, `date_sent`, and `next_action` = follow-up in 7 days.

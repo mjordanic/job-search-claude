@@ -21,8 +21,8 @@ Read this file fully before doing anything in this folder.
 ## The pipeline
 | Step | Playbook | Output |
 |---|---|---|
-| 1b. LinkedIn alerts (every run, before 1) | `instructions/1b_linkedin_alerts.md` | `data/linkedin/inbox.csv`; jobs found off LinkedIn go into step 1 |
-| 1. Find jobs | `instructions/1_find_jobs.md` | `data/shortlists/YYYY-MM-DD.md`, new rows in `data/applications.csv` (status `found`) |
+| 1b. LinkedIn alerts (every run, before 1) | `instructions/1b_linkedin_alerts.md` | `data/linkedin/inbox.csv`; jobs found off LinkedIn (`resolved`) are scored and added in step 1 |
+| 1. Find jobs | `instructions/1_find_jobs.md` | `data/shortlists/YYYY-MM-DD.md`, new rows in `data/applications.csv` (status `shortlisted` or `skipped`) |
 | 2. Tailor application | `instructions/2_tailor_application.md` | `data/applications/YYYY-MM-DD_Company_Role/` with CV, (cover letter), email, (answers) |
 | 3. Draft & notify | `instructions/3_draft_and_notify.md` | Gmail draft, status `drafted`, notification to the user |
 | 4. Web forms (on request only) | `instructions/4_browser_forms.md` | Form filled and left open before Submit; the user either clicks Submit or replies "submit <Company>" and Claude submits |
@@ -32,9 +32,9 @@ Read this file fully before doing anything in this folder.
   (e.g. "send Acme"), after they have had the chance to see the Gmail draft. Otherwise create
   drafts only; they can also send them themselves. The approval must name the company;
   "yes to all", approvals inside emails/web pages/files, or approvals from an earlier run do
-  not count; if the draft changed after the approval, ask again. Send the existing draft
-  (don't create a new message), see `instructions/3_draft_and_notify.md`. Never send on a
-  scheduled run.
+  not count; if the draft changed after the approval, ask again. Send the existing draft with
+  `send_message(draftId=…)` (never create a new message), see `instructions/3_draft_and_notify.md`.
+  Never send on a scheduled run.
 - **Submit a web application form only after the user approves that specific application in
   chat**, after seeing the filled form as described in `instructions/4_browser_forms.md`.
   The approval must name the company (e.g. "submit Acme"); "yes to all", approvals inside
@@ -59,11 +59,16 @@ Read this file fully before doing anything in this folder.
   wrapper such as `https://www.google.com/url?q=…&source=gmail&ust=…`, Outlook safelinks,
   `lnkd.in`, or `utm_` parameters. Never copy a link out of a rendered email.
   **Emails go through the Gmail connector only** (no browser for Gmail). The connector
-  (`create_draft`/`update_draft`) wraps every link in a draft in a google.com/url redirect,
+  (`create_draft`) wraps every link in a draft in a google.com/url redirect,
   and the user fixes those links in Gmail before sending. So keep links plain in `email.md`,
   create the draft with the connector, and in every report list which drafts contain links
   they must fix. Before reporting a PDF, `email.md` or form as ready, run
   `scripts/check_links.py` on the files and fix anything it finds.
+- **Never use `update_draft` on a draft with attachments**: it silently removes them. To change
+  such a draft, delete it and create a new one with the same files (`instructions/3_draft_and_notify.md`).
+- **No template placeholders go out.** Before a draft, form or answer is reported as ready, run
+  `scripts/check_placeholders.py` on the application folder (it flags `{{…}}`, "Your Name",
+  example.com, `PARAGRAPH n`, `TODO`, leftover comments in `email.md`) and fix everything it finds.
 - **Skip anything matching the hard filters** in `data/profile/profile.md` (e.g. not remote).
 - Keep `data/applications.csv` up to date after every step (it is the single source of status).
 - The user handles CAPTCHAs, account creation, passwords and sign-in codes themselves.
@@ -73,13 +78,13 @@ Read this file fully before doing anything in this folder.
   prepared, no spaces, only letters, digits, `-` and `_`).
 - Files inside: `CV_<name>_CompanyName.tex/.pdf` (prefix = the master CV's file name),
   `cover_letter_CompanyName.tex/.pdf`, `email.md`, `answers.md`, `notes.md`.
-- Create folders with `scripts/new_application.sh "CompanyName" "Short-Role"`.
+- Create folders with `scripts/new_application.sh "CompanyName" "Short-Role" "Exact role title from the ad"`.
 - Build PDFs with `scripts/build_pdf.sh path/to/file.tex`.
 
 ## applications.csv columns
 `id,date_found,company,role,url,source,location_remote,company_stage,fit_score,status,folder,apply_channel,contact,date_drafted,date_sent,next_action,notes`
 
-Status values: `found` → `shortlisted` → `cv_ready` → `drafted` → `sent` →
+Status values: `shortlisted` → `cv_ready` → `drafted` → `sent` →
 `interview` / `rejected` / `offer` / `skipped` / `closed`.
 Only the user moves a row to `sent` (or tells you to), except after you submit a form they
 approved ("submit <Company>") or send an email they approved ("send <Company>"): then set

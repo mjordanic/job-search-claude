@@ -3,8 +3,11 @@
 Goal: a short list of **remote** roles that fit `data/profile/profile.md`, scored and deduplicated.
 
 ## Sources (in this order)
-0. **LinkedIn job alerts in Gmail**: run `instructions/1b_linkedin_alerts.md` first; its
-   resolved jobs join the candidate list below (`source=linkedin-alert`).
+0. **LinkedIn job alerts in Gmail**: run `instructions/1b_linkedin_alerts.md` first. It only
+   finds each alert job off LinkedIn. Its `resolved` jobs
+   (`python3 scripts/linkedin_alerts.py show resolved`) join the candidate list below, with
+   `source=linkedin-alert`, `url=<external_url>` and the LinkedIn link in `notes`. This step
+   scores, shortlists and records them like every other job (procedure steps 2–7).
 1. **Remote job boards** (web search + fetch; browser if a page needs JavaScript):
    - https://remoteok.com (tags: ai, machine-learning, llm)
    - https://weworkremotely.com (Programming / Data categories)
@@ -16,7 +19,7 @@ Goal: a short list of **remote** roles that fit `data/profile/profile.md`, score
 3. **Target companies** from the profile: check their careers pages directly.
 4. **LinkedIn**: never accessed directly. Alerts come via Gmail (source 0). If the user pastes a
    LinkedIn link, take company + title from their message and find the posting elsewhere
-   (`1b_linkedin_alerts.md`, step 3).
+   (`1b_linkedin_alerts.md`, section 3).
 
 Search terms: use the role titles in `data/profile/profile.md` combined with "remote" and
 "Europe", "EMEA", "worldwide", or "CET", and, if allowed, "remote US" / "United States" and
@@ -52,6 +55,9 @@ Listed in `data/profile/profile.md` ("Target companies"); check each careers pag
 - Remote rules: …
 ```
 
-7. Append rows with score ≥ 65 to `data/applications.csv` with status `shortlisted`
-   (others with status `skipped`, a one-line reason in `notes`, so they're not re-found).
+7. Append rows scoring at least the **shortlist threshold** in `data/profile/profile.md` to
+   `data/applications.csv` with status `shortlisted` (others with status `skipped`, a one-line
+   reason in `notes`, so they're not re-found). For every LinkedIn alert job added here
+   (shortlisted or skipped), set its inbox row to `promoted`:
+   `python3 scripts/linkedin_alerts.py set <job_id> status=promoted`.
 8. Report: the top 5 with score, one-line reason, and link.
