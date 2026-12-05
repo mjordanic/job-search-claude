@@ -63,12 +63,14 @@ Read this file fully before doing anything in this folder.
   and the user fixes those links in Gmail before sending. So keep links plain in `email.md`,
   create the draft with the connector, and in every report list which drafts contain links
   they must fix. Before reporting a PDF, `email.md` or form as ready, run
-  `scripts/check_links.py` on the files and fix anything it finds.
+  `scripts/check_links.py` on the files that leave the computer (PDFs, `email.md`,
+  `answers.md`; not `notes.md`) and fix anything it finds.
 - **Never use `update_draft` on a draft with attachments**: it silently removes them. To change
   such a draft, delete it and create a new one with the same files (`instructions/3_draft_and_notify.md`).
-- **No template placeholders go out.** Before a draft, form or answer is reported as ready, run
-  `scripts/check_placeholders.py` on the application folder (it flags `{{…}}`, "Your Name",
-  example.com, `PARAGRAPH n`, `TODO`, leftover comments in `email.md`) and fix everything it finds.
+- **No template placeholders go out.** Before a draft, form or answer is reported as ready,
+  delete the files the channel does not use (cover letter when none is requested, `answers.md`
+  when there is no form or questions), then run `scripts/check_placeholders.py` on the
+  application folder (it flags `{{…}}`, "Your Name", example.com, `PARAGRAPH n`, `TODO`, leftover comments in `email.md`) and fix everything it finds.
 - **Skip anything matching the hard filters** in `data/profile/profile.md` (e.g. not remote).
 - Keep `data/applications.csv` up to date after every step (it is the single source of status).
 - The user handles CAPTCHAs, account creation, passwords and sign-in codes themselves.

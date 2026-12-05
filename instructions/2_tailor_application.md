@@ -100,11 +100,17 @@ Answer each question verbatim-headed, in the candidate's voice, concrete, within
 only true facts. Mark any answer that needs their input with **TODO**.
 
 ## 7. Check, update tracker and report
-Run both checks on the folder and fix everything they report before calling it ready:
+First delete the files the chosen channel does not use: `cover_letter_CompanyName.tex`
+(and its PDF) when section 4 did not apply, `answers.md` when section 6 did not apply. The
+checks then run only on files that will be used. Run both and fix everything they report
+before calling it ready:
 ```bash
 scripts/check_placeholders.py data/applications/<folder>   # {{…}}, "Your Name", PARAGRAPH n, TODO, comments in email.md
-scripts/check_links.py data/applications/<folder>          # redirect/tracking-wrapped links
+scripts/check_links.py data/applications/<folder>/*.pdf data/applications/<folder>/email.md \
+  data/applications/<folder>/answers.md   # redirect/tracking-wrapped links; omit answers.md if deleted
 ```
+`check_links.py` runs only on what leaves the computer (PDFs, `email.md`, `answers.md`), not
+on `notes.md`.
 A `TODO` that needs the candidate's input stays, and goes into the report instead.
 Set status `cv_ready` in `data/applications.csv`, fill `folder`, `apply_channel`, `contact`.
 Report: folder path, score, top 3 matched requirements, gaps, anything that needs their decision.

@@ -11,7 +11,8 @@ apply channel = email, and the address is a published one (source noted in `note
 
 1. Read `email.md` for To / Subject / Body / Attachments. First run
    `scripts/check_placeholders.py <folder>/email.md <folder>/*.tex` and
-   `scripts/check_links.py <folder>`; don't create a draft while either reports anything.
+   `scripts/check_links.py <folder>/email.md <folder>/*.pdf`; don't create a draft while
+   either reports anything. (Unused files were deleted in step 2, section 7.)
 2. Create a **draft**. Do not send it in this step; sending happens only on approval
    (see "Sending on approval" below).
    - **Subject line is always professional:** `Application: <Role> | <Full name>`.

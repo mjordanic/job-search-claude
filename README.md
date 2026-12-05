@@ -144,7 +144,8 @@ after it, e.g. `CV_smith_Acme.pdf`.
 - Build it once to check: `scripts/build_pdf.sh data/cv/CV_<name>.tex`
 
 `scripts/new_application.sh` fills your name, email, website, LinkedIn and location into the
-templates from `data/profile/profile.md`. Before a draft is created, Claude runs
+templates from `data/profile/profile.md`. Before a draft is created, Claude deletes the
+template files the application does not use (cover letter, `answers.md`) and runs
 `scripts/check_placeholders.py`, which fails if anything like `{{NAME}}`, "Your Name" or
 `you@example.com` is left. To change the wording or layout of the templates (e.g. your own
 signature), copy `templates/*.md` and `templates/cover_letter.tex` into `data/templates/` and
