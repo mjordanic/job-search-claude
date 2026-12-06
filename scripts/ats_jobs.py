@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""List open jobs from companies' public ATS job boards, as compact JSONL (one job per line).
+"""Every open job on companies' public ATS job boards, as compact JSONL (one job per line).
 
 Usage
-  scripts/ats_jobs.py BOARD [BOARD ...] [--title TEXT ...] [--remote] [--max-age DAYS]
+  scripts/ats_jobs.py BOARD [BOARD ...] [--max-age DAYS]
 
 BOARD is ATS:slug, or the board's URL:
   greenhouse:acme   https://job-boards.greenhouse.io/acme  (or boards.greenhouse.io/acme)
@@ -10,15 +10,16 @@ BOARD is ATS:slug, or the board's URL:
   ashby:acme        https://jobs.ashbyhq.com/acme
   workable:acme     https://apply.workable.com/acme
 
-Filters
-  --title TEXT    keep jobs whose title contains TEXT (case ignored); repeat for alternatives
-  --remote        keep only jobs the board marks remote or whose location says remote/anywhere
+Options
   --max-age DAYS  drop jobs published more than DAYS ago (jobs without a date are kept)
   --from-dir DIR  read saved feeds DIR/<ats>_<slug>.json instead of the network (tests)
 
-Each output line: {"company", "role", "url", "location", "remote", "posted", "salary",
-"department", "source"}. "remote" is the board's own flag or the location text; region rules
-(EU / US only / one country) are in "location" and still need checking against the ad.
+This is a fetcher, not a filter: it does not judge titles, remoteness or region. Claude reads
+the list and decides what fits the profile.
+Each output line: {"company", "role", "location", "remote", "posted", "url", "salary", "source"}.
+"location" and "remote" are exactly what the board reports ("remote" is the board's
+workplace field, e.g. "remote", "hybrid", "onsite"; "" when the board has none, as on
+Greenhouse). "salary" is only present when the board publishes one.
 Uses only the vendors' public job-board feeds; no login, no scraping. A board that fails
 (wrong slug, network) is reported on stderr and the exit code is 1; the others still print.
 """
@@ -49,7 +50,6 @@ BOARD_URLS = [
     (r"jobs\.ashbyhq\.com/([\w.%-]+)", "ashby"),
     (r"apply\.workable\.com/([\w-]+)", "workable"),
 ]
-REMOTE_WORDS = re.compile(r"\b(remote|anywhere|distributed|work from home)\b", re.I)
 
 
 def parse_board(arg: str) -> tuple[str, str]:
@@ -73,22 +73,22 @@ def day(value) -> str:
     return m.group(0) if m else ""
 
 
-def job(company, role, url, location, remote_flag, posted, salary="", department="", source=""):
-    location = location or ""
-    return {
-        "company": company, "role": (role or "").strip(), "url": url or "", "location": location,
-        "remote": bool(remote_flag) or bool(REMOTE_WORDS.search(location)) or bool(REMOTE_WORDS.search(role or "")),
-        "posted": day(posted), "salary": salary or "", "department": department or "", "source": source,
+def job(company, role, url, location, remote, posted, salary="", source=""):
+    out = {
+        "company": company, "role": (role or "").strip(), "location": location or "",
+        "remote": str(remote or "").strip(), "posted": day(posted), "url": url or "",
     }
+    if salary:
+        out["salary"] = salary
+    out["source"] = source
+    return out
 
 
 def greenhouse(data, slug):
     for j in data.get("jobs", []):
         yield job(j.get("company_name") or slug, j.get("title"), j.get("absolute_url"),
-                  (j.get("location") or {}).get("name"), False,
-                  j.get("first_published") or j.get("updated_at"),
-                  department=", ".join(d.get("name", "") for d in j.get("departments") or []),
-                  source="ats:greenhouse")
+                  (j.get("location") or {}).get("name"), "",
+                  j.get("first_published") or j.get("updated_at"), source="ats:greenhouse")
 
 
 def lever(data, slug, source="ats:lever"):
@@ -98,8 +98,7 @@ def lever(data, slug, source="ats:lever"):
         cat = j.get("categories") or {}
         locs = cat.get("allLocations") or ([cat["location"]] if cat.get("location") else [])
         yield job(slug, j.get("text"), j.get("hostedUrl"), "; ".join(locs),
-                  j.get("workplaceType") == "remote", j.get("createdAt"),
-                  department=cat.get("team", ""), source=source)
+                  j.get("workplaceType", ""), j.get("createdAt"), source=source)
 
 
 def ashby(data, slug):
@@ -109,9 +108,8 @@ def ashby(data, slug):
         locs = [j.get("location") or ""] + [s.get("location", "") for s in j.get("secondaryLocations") or []]
         comp = j.get("compensation") or {}
         yield job(slug, j.get("title"), j.get("jobUrl"), "; ".join(l for l in locs if l),
-                  j.get("isRemote") or str(j.get("workplaceType", "")).lower() == "remote",
-                  j.get("publishedAt"), salary=comp.get("compensationTierSummary", ""),
-                  department=j.get("department", ""), source="ats:ashby")
+                  j.get("workplaceType") or ("Remote" if j.get("isRemote") else ""),
+                  j.get("publishedAt"), salary=comp.get("compensationTierSummary", ""), source="ats:ashby")
 
 
 def workable(data, slug):
@@ -122,8 +120,8 @@ def workable(data, slug):
         if not locs:
             locs = [", ".join(x for x in (j.get("city"), j.get("country")) if x)]
         yield job(company, j.get("title"), j.get("url") or j.get("shortlink"), "; ".join(l for l in locs if l),
-                  j.get("telecommuting"), j.get("published_on") or j.get("created_at"),
-                  department=j.get("department", ""), source="ats:workable")
+                  "remote" if j.get("telecommuting") else "", j.get("published_on") or j.get("created_at"),
+                  source="ats:workable")
 
 
 PARSERS = {"greenhouse": greenhouse, "lever": lever, "ashby": ashby, "workable": workable,
@@ -137,21 +135,14 @@ def load(ats: str, slug: str, from_dir: str):
 
 
 def keep(j: dict, a: argparse.Namespace, today: date) -> bool:
-    if a.title and not any(t.lower() in j["role"].lower() for t in a.title):
-        return False
-    if a.remote and not j["remote"]:
-        return False
     if a.max_age is not None and j["posted"]:
-        if (today - date.fromisoformat(j["posted"])).days > a.max_age:
-            return False
+        return (today - date.fromisoformat(j["posted"])).days <= a.max_age
     return True
 
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("boards", nargs="+", metavar="BOARD")
-    parser.add_argument("--title", action="append", default=[], help="title contains TEXT (repeatable)")
-    parser.add_argument("--remote", action="store_true", help="remote jobs only")
     parser.add_argument("--max-age", type=int, default=None, metavar="DAYS")
     parser.add_argument("--from-dir", default="", metavar="DIR", help="read saved feeds instead of the network")
     a = parser.parse_args(argv)

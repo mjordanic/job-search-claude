@@ -237,20 +237,21 @@ AJ="$S/scripts/ats_jobs.py"
 ats() { "$AJ" --from-dir "$FX" "$@" 2>/dev/null; }
 field() { python3 -c 'import json,sys; print("\n".join(str(json.loads(l)[sys.argv[1]]) for l in sys.stdin))' "$1"; }
 check "ats: greenhouse lists every job" test "$(ats greenhouse:acme | wc -l)" -eq 4
-check "ats: --title keeps matching titles (alternatives)" test "$(ats greenhouse:acme --title "ai engineer" --title "ml engineer" | wc -l)" -eq 3
-check "ats: --remote uses the location text" test "$(ats greenhouse:acme --remote | field role | tr '\n' '|')" = "Senior AI Engineer|Office Manager|AI Engineer, Platform|"
+check "ats: no title/remote filtering options" fails "$AJ" --from-dir "$FX" greenhouse:acme --remote
+check "ats: greenhouse remote is empty (board reports none)" test "$(ats greenhouse:acme | field remote | sort -u)" = ""
+check "ats: no department field" not_prints '"department"' ats greenhouse:acme
 AGE="$(python3 -c 'from datetime import date; print((date.today() - date(2010, 1, 1)).days)')"
 check "ats: --max-age drops old jobs" not_prints "AI Engineer, Platform" ats greenhouse:acme --max-age "$AGE"
 check "ats: --max-age keeps jobs without a date" prints "ML Engineer" ats greenhouse:acme --max-age "$AGE"
-check "ats: greenhouse first_published used as date" prints "2020-03-01" ats greenhouse:acme --title senior
+check "ats: greenhouse first_published used as date" prints '"role": "Senior AI Engineer", "location": "Remote, Europe", "remote": "", "posted": "2020-03-01"' ats greenhouse:acme
 check "ats: lever board URL accepted" test "$(ats https://jobs.lever.co/example-co | wc -l)" -eq 2
-check "ats: lever workplaceType remote" test "$(ats lever:example-co --remote | field url)" = "https://jobs.lever.co/example-co/aaaa-1111"
-check "ats: lever all locations, epoch-ms date" prints '"location": "Exampleland; Otherland", "remote": true, "posted": "2020-03-01"' ats lever:example-co
+check "ats: lever all locations, workplaceType as reported, epoch-ms date" prints '"location": "Exampleland; Otherland", "remote": "remote", "posted": "2020-03-01", "url": "https://jobs.lever.co/example-co/aaaa-1111"' ats lever:example-co
+check "ats: no salary key when the board has none" not_prints '"salary"' ats lever:example-co
 check "ats: lever error payload fails" exits 1 "$AJ" --from-dir "$FX" lever:missing
 check "ats: ashby skips unlisted jobs" test "$(ats ashby:example-labs | wc -l)" -eq 1
-check "ats: ashby salary and secondary locations" prints '"location": "Exampleland; Otherland", "remote": true, "posted": "2020-03-01", "salary": "€90K – €110K"' ats https://jobs.ashbyhq.com/example-labs
+check "ats: ashby salary and secondary locations" prints '"location": "Exampleland; Otherland", "remote": "Remote", "posted": "2020-03-01", "url": "https://jobs.ashbyhq.com/example-labs/c1", "salary": "€90K – €110K"' ats https://jobs.ashbyhq.com/example-labs
 check "ats: workable company name, telecommuting, hidden location dropped" \
-  prints '"company": "Test Org", "role": "LLM Engineer", "url": "https://apply.workable.com/j/ABC123", "location": "Springfield, Exampleland", "remote": true' ats workable:test-org
+  prints '"company": "Test Org", "role": "LLM Engineer", "location": "Springfield, Exampleland", "remote": "remote"' ats workable:test-org
 check "ats: a failed board gives exit 1, others still print" prints "LLM Engineer" "$AJ" --from-dir "$FX" workable:test-org greenhouse:nope
 check "ats: failed board exit code" exits 1 "$AJ" --from-dir "$FX" workable:test-org greenhouse:nope
 check "ats: unknown ATS is an error" exits 1 "$AJ" --from-dir "$FX" monster:acme
@@ -259,35 +260,20 @@ check "ats: unknown ATS is an error" exits 1 "$AJ" --from-dir "$FX" monster:acme
 HN="$S/scripts/hn_jobs.py"
 hn() { "$HN" --from-file "$FX/hn_thread.json" "$@" 2>/dev/null; }
 check "hn: every post with text (deleted skipped)" test "$(hn | wc -l)" -eq 3
-check "hn: --remote drops 'no remote'" test "$(hn --remote | field company | tr '\n' '|')" = "Acme|Test Org|"
-check "hn: --include matches whole words" test "$(hn --remote --include Europe --include EMEA | field company)" = "Acme"
-check "hn: --title" test "$(hn --title pytorch | field company)" = "Test Org"
-check "hn: header, role, post URL" prints '"company": "Acme", "role": "Senior AI Engineer", "header": "Acme | Senior AI Engineer | REMOTE (Europe) | Full-time", "url": "https://news.ycombinator.com/item?id=9001"' hn
-check "hn: links unescaped" prints '"links": ["https://acme.example.org/jobs?id=1&src=hn"]' hn --include Europe
-check "hn: --chars cuts the excerpt" prints '"text": "Acme | Sen…"' hn --include Europe --chars 10
+check "hn: no filtering options" fails "$HN" --from-file "$FX/hn_thread.json" --remote
+check "hn: posts that say no remote are kept too" prints "no remote" hn
+check "hn: no guessed company/role/remote fields" not_prints '"company"' hn
+check "hn: post URL, date, header" prints '"url": "https://news.ycombinator.com/item?id=9001", "posted": "' hn
+check "hn: header is the first line" prints '"header": "Acme | Senior AI Engineer | REMOTE (Europe) | Full-time"' hn
+check "hn: links unescaped" prints '"links": ["https://acme.example.org/jobs?id=1&src=hn"]' hn
+check "hn: --chars cuts the excerpt" prints '"text": "Acme | Sen…"' hn --chars 10
 
-# ------------------------------------------------------------------ snapshot_ad.py
-SA="$S/scripts/snapshot_ad.py"
-AD="$WORK/ad.md"
-check "snapshot: JobPosting data saved" "$SA" https://acme.example.org/jobs/1 --html "$FX/ad_jsonld.html" -o "$AD"
-check "snapshot: title" contains "$AD" "# Job ad: Senior AI Engineer"
-check "snapshot: URL and company" contains "$AD" "- Company: Acme"
-check "snapshot: remote eligibility" contains "$AD" "- Remote eligibility: Exampleland; Otherland"
-check "snapshot: salary" contains "$AD" "- Salary: EUR 90000–110000 YEAR"
-check "snapshot: list items kept" contains "$AD" "- Experience shipping LLM features to production"
-check "snapshot: HTML entities decoded" contains "$AD" "flexible hours & a yearly"
-check "snapshot: refuses to overwrite" exits 2 "$SA" https://acme.example.org/jobs/1 --html "$FX/ad_jsonld.html" -o "$AD"
-check "snapshot: page text without JobPosting" prints "SQL & dbt" "$SA" https://example.org/ml --html "$FX/ad_plain.html"
-check "snapshot: scripts, styles, nav, footer dropped" not_prints "tracking" "$SA" https://example.org/ml --html "$FX/ad_plain.html"
-check "snapshot: footer dropped" not_prints "Cookie settings" "$SA" https://example.org/ml --html "$FX/ad_plain.html"
-check "snapshot: JavaScript page exits 2" exits 2 "$SA" https://example.org/js --html "$FX/ad_js.html" -o "$WORK/js.md"
-check "snapshot: JavaScript page writes nothing" test ! -e "$WORK/js.md"
-check "snapshot: refuses LinkedIn (exit 3)" exits 3 "$SA" https://www.linkedin.com/jobs/view/1234567890/
-check "snapshot: refuses non-http URLs" exits 1 "$SA" file:///etc/hosts
-check "snapshot: body kept when </head> is missing" prints "- Airflow or similar" "$SA" https://example.org/de --html "$FX/ad_unclosed_head.html"
-"$SA" https://acme.example.org/jobs/2 --html "$FX/ad_jsonld_escaped.html" -o "$WORK/escaped.md" 2>/dev/null
-check "snapshot: entity-escaped JobPosting description becomes text" contains "$WORK/escaped.md" "- 5+ years of Python"
-check "snapshot: no literal tags from an escaped description" not_contains "$WORK/escaped.md" "<li>"
+# ------------------------------------------------------------------ webtext.html_to_text
+H2T='import sys; sys.path.insert(0, sys.argv[1]); from webtext import html_to_text; print(html_to_text(sys.argv[2]))'
+check "webtext: body kept when </head> is missing" prints "Airflow or similar" \
+  python3 -c "$H2T" "$S/scripts" '<html><head><title>x</title><body><ul><li>Airflow or similar</li></ul></body></html>'
+check "webtext: scripts and styles dropped" not_prints "tracking" \
+  python3 -c "$H2T" "$S/scripts" '<p>Role</p><script>tracking()</script><style>.tracking{}</style>'
 
 # ------------------------------------------------------------------ webtext.fetch redirects
 serve_redirect() {  # serve_redirect TARGET CMD...: runs CMD with $URL pointing to a local server redirecting to TARGET
@@ -314,9 +300,8 @@ check "webtext: fetch refuses a redirect to LinkedIn" serve_redirect https://www
   python3 -c "$FETCH_REFUSES" "$S/scripts" '$URL'
 check "webtext: fetch refuses a redirect to a non-http(s) URL urllib would follow" serve_redirect ftp://example.org/x \
   python3 -c "$FETCH_REFUSES" "$S/scripts" '$URL'
-check "snapshot: ad redirecting to LinkedIn exits 3, writes nothing" exits 3 serve_redirect https://www.linkedin.com/jobs/view/1/ \
-  "$SA" '$URL' -o "$WORK/li.md"
-check "snapshot: nothing written for a LinkedIn redirect" test ! -e "$WORK/li.md"
+check "webtext: fetch refuses LinkedIn" python3 -c "$FETCH_REFUSES" "$S/scripts" https://www.linkedin.com/jobs/view/1/
+check "webtext: fetch refuses non-http URLs" python3 -c "$FETCH_REFUSES" "$S/scripts" file:///etc/hosts
 
 echo
 echo "$PASS passed, $FAIL failed"

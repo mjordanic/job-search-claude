@@ -81,7 +81,7 @@ Read this file fully before doing anything in this folder.
 - Application folder: `data/applications/YYYY-MM-DD_CompanyName_Short-Role/` (date = day
   prepared, no spaces, only letters, digits, `-` and `_`).
 - Files inside: `CV_<name>_CompanyName.tex/.pdf` (prefix = the master CV's file name),
-  `cover_letter_CompanyName.tex/.pdf`, `email.md`, `answers.md`, `notes.md`, `ad.md` (the saved ad; `ad.html` when the page needs JavaScript).
+  `cover_letter_CompanyName.tex/.pdf`, `email.md`, `answers.md`, `notes.md`.
 - Create folders with `scripts/new_application.sh "CompanyName" "Short-Role" "Exact role title from the ad"`.
 - Build PDFs with `scripts/build_pdf.sh path/to/file.tex`.
 

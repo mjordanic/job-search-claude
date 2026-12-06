@@ -1,4 +1,4 @@
-"""Shared helpers for ats_jobs.py, hn_jobs.py and snapshot_ad.py: fetch a URL, HTML to text.
+"""Shared helpers for ats_jobs.py and hn_jobs.py: fetch a URL, HTML to text.
 
 Standard library only. Never used for LinkedIn: fetch() refuses linkedin.com (see CLAUDE.md).
 """
@@ -20,15 +20,11 @@ def is_linkedin(url: str) -> bool:
     return host in ("linkedin.com", "lnkd.in") or host.endswith(".linkedin.com")
 
 
-class LinkedInRefused(ValueError):
-    pass
-
-
 def check_url(url: str) -> None:
     if not url.lower().startswith(("http://", "https://")):
         raise ValueError(f"not an http(s) URL: {url}")
     if is_linkedin(url):
-        raise LinkedInRefused(f"refusing to fetch LinkedIn {url} (CLAUDE.md: never access linkedin.com)")
+        raise ValueError(f"refusing to fetch LinkedIn {url} (CLAUDE.md: never access linkedin.com)")
 
 
 class _CheckedRedirect(HTTPRedirectHandler):

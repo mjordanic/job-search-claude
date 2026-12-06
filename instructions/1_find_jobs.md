@@ -18,15 +18,19 @@ Goal: a short list of **remote** roles that fit `data/profile/profile.md`, score
      `site:jobs.ashbyhq.com "remote" "AI engineer"` etc. to find companies; then list each
      company's open jobs with `scripts/ats_jobs.py` (below) instead of browsing its board.
 2. **Hacker News "Ask HN: Who is hiring?"**: latest monthly thread, with the script (one call
-   instead of reading hundreds of comments):
-   `python3 scripts/hn_jobs.py --remote --include Europe --include EU --include EMEA --include worldwide --title "<title>"`
-   (one `--title` per role title in the profile; adapt the region words to the profile).
+   instead of reading hundreds of comments): `python3 scripts/hn_jobs.py`
+   It prints every post (link, date, first line, the start of the text, links in the post).
 3. **Target companies** from the profile: if a company's jobs are on Greenhouse, Lever, Ashby or
    Workable, list them with the script; check the other careers pages directly:
-   `python3 scripts/ats_jobs.py greenhouse:acme ashby:example-labs https://jobs.lever.co/example-co --title "<title>" --remote --max-age 30`
-   (a board is `ats:slug` or the board's URL; one `--title` per role title in the profile.
-   `--remote` keeps jobs marked remote; the region rules are in `location` and still need
-   checking on the ad. A board that fails is reported and the others still print.)
+   `python3 scripts/ats_jobs.py greenhouse:acme ashby:example-labs https://jobs.lever.co/example-co --max-age 30`
+   (a board is `ats:slug` or the board's URL. It prints every open job with the board's own
+   location and remote fields; `--max-age` only drops jobs with a publish date older than that.
+   A board that fails is reported and the others still print.)
+
+   **The scripts fetch; you judge.** `hn_jobs.py` and `ats_jobs.py` do not filter by title,
+   remoteness or region. Their output is a candidate list: read it and judge each job against
+   the profile (title fit, remote and region rules, hard filters) as you would a job board
+   page, then open the posting itself for the ones that may fit (see "Reading postings").
 4. **LinkedIn**: never accessed directly. Alerts come via Gmail (source 0). If the user pastes a
    LinkedIn link, take company + title from their message and find the posting elsewhere
    (`1b_linkedin_alerts.md`, section 3).
@@ -57,7 +61,9 @@ postings as text and ask only for what you need:
    board's postings of one title for different locations; HN posts always match on company +
    role):
    `python3 scripts/tracker.py dedupe data/shortlists/YYYY-MM-DD_candidates.jsonl`
-   prints only the new ones. For a job found by hand,
+   prints only the new ones. HN lines carry no company or role, so they are checked by URL
+   only; `tracker.py add` (below) still refuses a monthly HN repost by company + role. For a
+   job found by hand,
    `python3 scripts/tracker.py dedupe --url <url> --company "<Company>" --role "<Role>"`
    (exit 1 and the matching row if it is already known).
 2. Collect 20–40 new candidate postings. For each, read the posting itself (not just the board
