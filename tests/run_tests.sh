@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# Regression tests for scripts/. Synthetic data only; everything runs in a temporary copy of
+# the scaffold, so your own data/ is never read or touched.
+# Usage: tests/run_tests.sh        (needs bash, git, python3; pypdf and pdflatex are optional)
+set -uo pipefail
+
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+PASS=0
+FAIL=0
+
+ok()   { PASS=$((PASS + 1)); echo "ok   - $1"; }
+fail() { FAIL=$((FAIL + 1)); echo "FAIL - $1"; }
+check() { local name="$1"; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else fail "$name"; fi; }
+contains()     { grep -qF -- "$2" "$1"; }
+not_contains() { ! grep -qF -- "$2" "$1"; }
+exits()        { local want="$1"; shift; "$@" >/dev/null 2>&1; [ $? -eq "$want" ]; }  # exits N cmd...
+fails()        { ! "$@" >/dev/null 2>&1; }
+prints()       { local want="$1" out; shift; out="$("$@" 2>/dev/null)"; grep -qF -- "$want" <<< "$out"; }  # prints TEXT cmd...
+count()        { find "$1" -mindepth 1 -maxdepth 1 | wc -l; }
+from_root()    { (cd / && "$@"); }
+
+# a fresh copy of the scaffold (scripts, templates, data-template) in $WORK/<name>
+scaffold() {
+  local dir="$WORK/$1"
+  mkdir -p "$dir"
+  cp -R "$REPO/scripts" "$REPO/templates" "$REPO/data-template" "$dir/"
+  echo "$dir"
+}
+
+# git identity for the test repos only
+export GIT_AUTHOR_NAME="Test User" GIT_AUTHOR_EMAIL="test@example.com"
+export GIT_COMMITTER_NAME="Test User" GIT_COMMITTER_EMAIL="test@example.com"
+
+# ------------------------------------------------------------------ init_data.sh
+S="$(scaffold main)"
+OUT="$("$S/scripts/init_data.sh" git@example.org:test/data.git 2>&1)"
+check "init_data: creates data/" test -d "$S/data/.git"
+check "init_data: branch is main (E6)" test "$(git -C "$S/data" symbolic-ref --short HEAD)" = main
+check "init_data: printed push command matches the branch (E6)" grep -q "git push -u origin main" <<< "$OUT"
+check "init_data: remote set" test "$(git -C "$S/data" remote get-url origin)" = git@example.org:test/data.git
+check "init_data: no temp folder left" test -z "$(find "$S" -maxdepth 1 -name '.init_data.*')"
+check "init_data: refuses to overwrite data/" fails "$S/scripts/init_data.sh"
+
+NOID="$(scaffold noidentity)"
+check "init_data: fails without a git identity" fails env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL \
+  -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL HOME="$WORK" GIT_CONFIG_GLOBAL=/dev/null \
+  GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.useConfigOnly GIT_CONFIG_VALUE_0=true \
+  "$NOID/scripts/init_data.sh"
+check "init_data: a failed run leaves no data/ behind (E6)" test ! -e "$NOID/data"
+check "init_data: a failed run leaves no temp folder" test -z "$(find "$NOID" -maxdepth 1 -name '.init_data.*')"
+
+# ------------------------------------------------------------------ new_application.sh
+# synthetic identity in the profile
+python3 - "$S/data/profile/profile.md" <<'EOF'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+for old, new in [
+    ("- Name: **TODO**", "- Name: Test Q_Person"),
+    ("- Email (used on the CV and in applications): **TODO**",
+     "- Email (used on the CV and in applications): test_person@example.org"),
+    ("- Website / portfolio: **TODO**", "- Website / portfolio: https://test.example.org/"),
+    ("- LinkedIn: **TODO**", "- LinkedIn: https://www.linkedin.com/in/test-person/"),
+    ("- Location: **TODO** city, country (time zone)", "- Location: Springfield, Exampleland (UTC)"),
+]:
+    assert old in s, old
+    s = s.replace(old, new, 1)
+open(p, "w", encoding="utf-8").write(s)
+EOF
+NEW="$S/scripts/new_application.sh"
+TODAY="$(date +%F)"
+
+A="$("$NEW" "Procter & Gamble" "Senior-AI-Engineer" "Senior AI Engineer (R&D)" 2>/dev/null)"
+check "new_application: & company gets a clean folder name" test "$A" = "$S/data/applications/${TODAY}_Procter-Gamble_Senior-AI-Engineer"
+check "new_application: & kept literally in email.md (E1)" contains "$A/email.md" "Dear Procter & Gamble team"
+check "new_application: no corrupted & substitution (E1)" not_contains "$A/email.md" "{{COMPANY}}"
+check "new_application: exact role title from 3rd argument (G4)" contains "$A/email.md" "Application: Senior AI Engineer (R&D) | Test Q_Person"
+check "new_application: attachment uses the file-name form" contains "$A/email.md" "CV_yourname_Procter-Gamble.pdf"
+check "new_application: & escaped in .tex" contains "$A/cover_letter_Procter-Gamble.tex" 'Dear Procter \& Gamble team'
+check "new_application: name escaped in .tex" contains "$A/cover_letter_Procter-Gamble.tex" 'Test Q\_Person'
+check "new_application: email from profile (G1)" contains "$A/email.md" "test_person@example.org · https://www.linkedin.com/in/test-person/"
+check "new_application: website from profile (G1)" contains "$A/cover_letter_Procter-Gamble.tex" '\href{https://test.example.org/}{test.example.org}'
+check "new_application: location from profile (G1)" contains "$A/cover_letter_Procter-Gamble.tex" 'Springfield, Exampleland \textbar{}'
+check "new_application: tailored CV copied" contains "$A/CV_yourname_Procter-Gamble.tex" "% Tailored for: Senior AI Engineer (R&D), Procter & Gamble"
+check "new_application: draft id field in notes.md (G3)" contains "$A/notes.md" "- Gmail draft id:"
+
+B="$("$NEW" "Acme Labs" "ML-Engineer" 2>/dev/null)"
+check "new_application: spaces become - on every platform (E3)" test "$B" = "$S/data/applications/${TODAY}_Acme-Labs_ML-Engineer"
+check "new_application: default role title from the slug" contains "$B/email.md" "Application: ML Engineer |"
+
+C="$("$NEW" "A|B Co" "Data Scientist" 2>/dev/null)"
+check "new_application: | in a name works (E2)" test "$C" = "$S/data/applications/${TODAY}_AB-Co_Data-Scientist"
+check "new_application: | kept literally (E2)" contains "$C/email.md" "Dear A|B Co team"
+
+BEFORE="$(count "$S/data/applications")"
+check "new_application: rejects a name with no usable characters" fails "$NEW" "!!!" "Role"
+check "new_application: a failed run leaves nothing behind (E2)" test "$(count "$S/data/applications")" -eq "$BEFORE"
+check "new_application: refuses an existing folder" fails "$NEW" "Acme Labs" "ML-Engineer"
+
+if command -v pdflatex >/dev/null 2>&1; then
+  check "cover letter with & and _ compiles" pdflatex -interaction=nonstopmode -halt-on-error \
+    -output-directory "$WORK" "$A/cover_letter_Procter-Gamble.tex"
+else
+  echo "skip - pdflatex not installed: cover letter compile test"
+fi
+
+# ------------------------------------------------------------------ check_placeholders.py
+PH="$S/scripts/check_placeholders.py"
+check "check_placeholders: fresh folder fails (G1)" exits 1 "$PH" "$A"
+check "check_placeholders: flags unfilled identity" prints "{{NAME}}" "$PH" "$S/templates/email.md"
+DONE="$WORK/email_done.md"
+printf '**To:** jobs@acme.example.org\n**Subject:** Application: ML Engineer | Test Person\n\nDear Acme team,\nShort body.\n' > "$DONE"
+check "check_placeholders: finished email passes" "$PH" "$DONE"
+check "check_placeholders: missing path is an error" exits 2 "$PH" /nonexistent/x
+
+# ------------------------------------------------------------------ check_links.py
+CL="$S/scripts/check_links.py"
+links() { printf '%s\n' "$1" > "$WORK/links.md"; "$CL" "$WORK/links.md" >/dev/null 2>&1; echo $?; }
+check "check_links: google redirect flagged" test "$(links 'https://www.google.com/url?q=https://a.example.org&ust=1')" = 1
+check "check_links: source=gmail flagged" test "$(links 'https://a.example.org/?source=gmail')" = 1
+check "check_links: t.co flagged" test "$(links 'see https://t.co/abc123')" = 1
+check "check_links: utm flagged" test "$(links 'https://a.example.org/?utm_source=x')" = 1
+check "check_links: plain link passes" test "$(links 'https://github.com/example/repo')" = 0
+check "check_links: microsoft.co/ not flagged" test "$(links 'https://microsoft.co/careers')" = 0
+check "check_links: the word click. not flagged" test "$(links 'Just click. Then wait.')" = 0
+check "check_links: missing path is an error (E5)" exits 2 "$CL" /nonexistent/x
+check "check_links: default paths do not depend on the working directory (E5)" \
+  from_root "$CL"
+echo 'not really a pdf' > "$WORK/fake.pdf"
+BLOCK="$WORK/no_pypdf"; mkdir -p "$BLOCK"; echo 'raise ImportError("blocked by test")' > "$BLOCK/pypdf.py"
+check "check_links: PDF without pypdf fails closed (E4)" exits 2 env PYTHONPATH="$BLOCK" "$CL" "$WORK/fake.pdf"
+if python3 -c 'import pypdf' 2>/dev/null; then
+  python3 - "$WORK/wrapped.pdf" <<'EOF'
+import sys
+from pypdf import PdfWriter
+from pypdf.annotations import Link
+w = PdfWriter()
+w.add_blank_page(200, 200)
+w.add_annotation(0, Link(rect=(10, 10, 100, 30), url="https://www.google.com/url?q=https://a.example.org&ust=1"))
+with open(sys.argv[1], "wb") as f:
+    w.write(f)
+EOF
+  check "check_links: wrapped link annotation in a PDF flagged" exits 1 "$CL" "$WORK/wrapped.pdf"
+  check "check_links: damaged PDF is an error" exits 2 "$CL" "$WORK/fake.pdf"
+else
+  echo "skip - pypdf not installed: PDF link tests"
+fi
+
+# ------------------------------------------------------------------ linkedin_alerts.py
+LA="$S/scripts/linkedin_alerts.py"
+printf 'Hello, this is not a job alert.\n' > "$WORK/empty.txt"
+check "linkedin: email with no jobs is recorded, exit 0 (E9)" "$LA" ingest "$WORK/empty.txt" --message-id msg-empty
+check "linkedin: that email now reports seen (E9)" "$LA" seen msg-empty
+check "linkedin: no jobs and no message id is an error" fails "$LA" ingest "$WORK/empty.txt"
+
+J="$WORK/msg-1.jsonl"
+cat > "$J" <<'EOF'
+{"job_id": "1234567890", "title": "ML Engineer", "company": "Acme", "location": "Germany (Remote)", "easy_apply": false, "actively_recruiting": true}
+{"title": "No id here", "company": "Broken", "location": "Remote"}
+not json
+{"job_id": "1234567891", "title": "Data Scientist", "company": "Example Co", "location": "Springfield (On-site)"}
+EOF
+check "linkedin: bad JSONL lines give exit 1 (E9)" exits 1 "$LA" ingest "$J" --message-id msg-1 --query "ml engineer"
+check "linkedin: valid lines saved despite bad ones (E9)" prints "Acme" "$LA" show
+check "linkedin: --query stored" grep -q "ml engineer" "$S/data/linkedin/inbox.csv"
+check "linkedin: message not recorded while lines are bad (E9)" fails "$LA" seen msg-1
+grep -v -e Broken -e 'not json' "$J" > "$J.fixed" && mv "$J.fixed" "$J"
+check "linkedin: rerun after fixing succeeds" "$LA" ingest "$J" --message-id msg-1
+check "linkedin: rerun does not duplicate jobs" test "$(grep -c '^1234567890,' "$S/data/linkedin/inbox.csv")" -eq 1
+check "linkedin: message recorded after the fix" "$LA" seen msg-1
+check "linkedin: not-remote job filtered" prints "Example Co" "$LA" show filtered
+check "linkedin: set rejects unknown status (E9)" fails "$LA" set 1234567890 status=resolvd
+check "linkedin: set rejects unknown field" fails "$LA" set 1234567890 colour=red
+check "linkedin: set accepts a valid status" "$LA" set 1234567890 status=resolved external_url=https://jobs.example.org/1
+check "linkedin: resolved row shown" prints "jobs.example.org/1" "$LA" show resolved
+check "linkedin: unpaired --message-id is an error, not ignored (E9)" fails "$LA" ingest "$J" --message-id
+
+echo
+echo "$PASS passed, $FAIL failed"
+[ "$FAIL" -eq 0 ]

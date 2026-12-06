@@ -5,16 +5,20 @@ elsewhere. It never contacts LinkedIn: it only reads text you already received b
 Inbox file: data/linkedin/inbox.csv (one row per LinkedIn job id, deduplicated).
 
 Commands
-  ingest FILE [--message-id ID] [--alert-date YYYY-MM-DD]
+  ingest FILE [--message-id ID] [--alert-date YYYY-MM-DD] [--query "alert keywords"]
         FILE is either
           * the plain-text body of a LinkedIn alert email (as Gmail returns it, or a saved
             .txt / .eml), parsed automatically, or
           * a .jsonl file with one job per line:
-            {"job_id": "4497847655", "title": "...", "company": "...", "location": "...",
+            {"job_id": "1234567890", "title": "...", "company": "...", "location": "...",
              "easy_apply": false, "actively_recruiting": true}
         New jobs are appended with status `new` (or `filtered` if they hit a hard filter).
         Already-seen job ids are skipped. The message id is remembered so an email is never
         processed twice (see `seen`).
+        An email with no jobs in it is still recorded as processed (with a warning), so it is
+        not retried forever. A .jsonl line that is not valid JSON or has no numeric job_id is
+        reported and skipped; the valid lines are saved, the message is NOT recorded, and the
+        exit code is 1: fix the file and run ingest again (already-saved jobs are not duplicated).
   seen MESSAGE_ID     exit 0 + print "seen" if that email was already ingested, else exit 1.
   pending             list rows with status `new` (jobs still to be found elsewhere).
   set JOB_ID key=value [key=value ...]
@@ -27,6 +31,7 @@ US-only) / promoted (added to applications.csv) / skipped.
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import re
@@ -47,6 +52,7 @@ FIELDS = [
     "location", "remote_scope", "easy_apply", "actively_recruiting", "linkedin_url",
     "external_url", "apply_channel", "status", "notes",
 ]
+STATUSES = ("new", "resolved", "ambiguous", "linkedin_only", "filtered", "promoted", "skipped")
 
 JOB_URL = re.compile(r"https?://(?:[a-z]{2,3}\.)?linkedin\.com/(?:comm/)?jobs/view/(\d+)")
 ANY_URL = re.compile(r"<?(https?://[^\s>]+)>?")
@@ -206,33 +212,65 @@ def seen_messages() -> set[str]:
 
 
 # ---------------------------------------------------------------- commands
-def cmd_ingest(args: list[str]) -> None:
-    if not args:
-        sys.exit("usage: ingest FILE [--message-id ID] [--alert-date YYYY-MM-DD]")
-    path = Path(args[0])
-    opts = dict(zip(args[1::2], args[2::2]))
-    msg_id = opts.get("--message-id", "")
-    alert_date = opts.get("--alert-date", date.today().isoformat())
+def record_seen(msg_id: str) -> None:
+    if msg_id:
+        SEEN.parent.mkdir(parents=True, exist_ok=True)
+        with SEEN.open("a") as f:
+            f.write(msg_id + "\n")
+
+
+def read_jsonl(raw: str) -> tuple[list[dict], list[str]]:
+    """Valid jobs, plus one error message per bad line."""
+    jobs, errors = [], []
+    for n, line in enumerate(raw.splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            job = json.loads(line)
+        except json.JSONDecodeError as e:
+            errors.append(f"line {n}: not valid JSON ({e.msg})")
+            continue
+        if not isinstance(job, dict) or not str(job.get("job_id", "")).strip().isdigit():
+            errors.append(f"line {n}: missing or non-numeric job_id")
+            continue
+        for k in ("title", "company", "location"):
+            job[k] = str(job.get(k) or "")
+        jobs.append(job)
+    return jobs, errors
+
+
+def cmd_ingest(a: argparse.Namespace) -> int:
+    path, msg_id, query = Path(a.file), a.message_id, a.query
+    alert_date = a.alert_date or date.today().isoformat()
 
     if msg_id and msg_id in seen_messages():
         print(f"message {msg_id} already ingested, nothing to do")
-        return
+        return 0
 
     raw = path.read_text(encoding="utf-8", errors="replace")
+    errors: list[str] = []
     if path.suffix == ".jsonl":
-        jobs = [json.loads(l) for l in raw.splitlines() if l.strip()]
-        query = opts.get("--query", "")
+        jobs, errors = read_jsonl(raw)
+        for e in errors:
+            print(f"ERROR {path}: {e}", file=sys.stderr)
     else:
-        jobs, query = parse_alert(raw)
-    if not jobs:
-        sys.exit("no jobs found: is this a LinkedIn job alert?")
+        jobs, parsed_query = parse_alert(raw)
+        query = query or parsed_query
+    if not jobs and not errors:
+        if not msg_id:
+            print("no jobs found: is this a LinkedIn job alert?", file=sys.stderr)
+            return 1
+        record_seen(msg_id)
+        print(f"WARNING: no jobs found in {path}: is this a LinkedIn job alert? Message {msg_id} "
+              "recorded as processed so it is not retried; check that email by hand.", file=sys.stderr)
+        return 0
 
     rows = read_inbox()
     known = {r["linkedin_job_id"] for r in rows}
     applied = applied_pairs()
     added = 0
     for j in jobs:
-        jid = str(j["job_id"])
+        jid = str(j["job_id"]).strip()
         if jid in known:
             print(f"  = {jid} already in inbox ({j.get('company')} – {j.get('title')})")
             continue
@@ -258,59 +296,86 @@ def cmd_ingest(args: list[str]) -> None:
         added += 1
         print(f"  + {jid} [{status:8}] {j.get('company')} – {j.get('title')} – {j.get('location')}")
     write_inbox(rows)
-    if msg_id:
-        with SEEN.open("a") as f:
-            f.write(msg_id + "\n")
     print(f"{added} new job(s) added, {len(jobs) - added} already known. Query: '{query}'")
+    if errors:
+        print(f"{len(errors)} bad line(s) skipped: fix {path} and run ingest again; "
+              "the message was NOT recorded as processed.", file=sys.stderr)
+        return 1
+    record_seen(msg_id)
+    return 0
 
 
-def cmd_pending(_args) -> None:
+def cmd_pending(_a: argparse.Namespace) -> int:
     rows = [r for r in read_inbox() if r["status"] == "new"]
     for r in rows:
         print(f"{r['linkedin_job_id']}\t{r['company']}\t{r['title']}\t{r['location']}\teasy_apply={r['easy_apply']}")
     print(f"{len(rows)} pending", file=sys.stderr)
+    return 0
 
 
-def cmd_set(args: list[str]) -> None:
-    if len(args) < 2:
-        sys.exit("usage: set JOB_ID key=value ...")
-    jid, pairs = args[0], args[1:]
+def cmd_set(a: argparse.Namespace) -> int:
+    updates = {}
+    for p in a.pairs:
+        k, eq, v = p.partition("=")
+        if not eq:
+            sys.exit(f"expected key=value, got {p!r}")
+        if k not in FIELDS or k == "linkedin_job_id":
+            sys.exit(f"unknown field {k}; valid: {', '.join(f for f in FIELDS if f != 'linkedin_job_id')}")
+        if k == "status" and v not in STATUSES:
+            sys.exit(f"unknown status {v!r}; valid: {', '.join(STATUSES)}")
+        updates[k] = v
     rows = read_inbox()
     for r in rows:
-        if r["linkedin_job_id"] == jid:
-            for p in pairs:
-                k, _, v = p.partition("=")
-                if k not in FIELDS:
-                    sys.exit(f"unknown field {k}; valid: {', '.join(FIELDS)}")
-                r[k] = v
+        if r["linkedin_job_id"] == a.job_id:
+            r.update(updates)
             write_inbox(rows)
-            print(f"updated {jid}")
-            return
-    sys.exit(f"job {jid} not in inbox")
+            print(f"updated {a.job_id}")
+            return 0
+    sys.exit(f"job {a.job_id} not in inbox")
 
 
-def cmd_show(args: list[str]) -> None:
+def cmd_show(a: argparse.Namespace) -> int:
     rows = read_inbox()
-    if args:
-        rows = [r for r in rows if r["status"] == args[0]]
+    if a.status:
+        rows = [r for r in rows if r["status"] == a.status]
     w = {"status": 13, "company": 22, "title": 32, "location": 30, "remote_scope": 10}
     print("  ".join(k.ljust(v) for k, v in w.items()) + "  easy  external_url")
     for r in rows:
         print("  ".join(r[k][:v].ljust(v) for k, v in w.items())
               + f"  {r['easy_apply']:4}  {r['external_url'] or '-'}")
+    return 0
 
 
-def cmd_seen(args: list[str]) -> None:
-    if args and args[0] in seen_messages():
+def cmd_seen(a: argparse.Namespace) -> int:
+    if a.message_id in seen_messages():
         print("seen")
-        sys.exit(0)
-    sys.exit(1)
+        return 0
+    return 1
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("ingest", help="add the jobs from an alert email (.txt/.eml) or a .jsonl file")
+    p.add_argument("file")
+    p.add_argument("--message-id", default="", help="Gmail message id (recorded as processed)")
+    p.add_argument("--alert-date", default="", help="YYYY-MM-DD (default: today)")
+    p.add_argument("--query", default="", help="the alert's search keywords")
+    p.set_defaults(func=cmd_ingest)
+    p = sub.add_parser("seen", help="exit 0 and print 'seen' if MESSAGE_ID was already ingested")
+    p.add_argument("message_id")
+    p.set_defaults(func=cmd_seen)
+    sub.add_parser("pending", help="list rows with status new").set_defaults(func=cmd_pending)
+    p = sub.add_parser("set", help="update fields of one job, e.g. status=resolved external_url=...")
+    p.add_argument("job_id")
+    p.add_argument("pairs", nargs="+", metavar="key=value")
+    p.set_defaults(func=cmd_set)
+    p = sub.add_parser("show", help="print the inbox as a table")
+    p.add_argument("status", nargs="?", choices=STATUSES)
+    p.set_defaults(func=cmd_show)
+    a = parser.parse_args(argv)
+    return a.func(a)
 
 
 if __name__ == "__main__":
-    cmds = {"ingest": cmd_ingest, "pending": cmd_pending, "set": cmd_set,
-            "show": cmd_show, "seen": cmd_seen}
-    if len(sys.argv) < 2 or sys.argv[1] not in cmds:
-        print(__doc__)
-        sys.exit(1)
-    cmds[sys.argv[1]](sys.argv[2:])
+    sys.exit(main(sys.argv[1:]))

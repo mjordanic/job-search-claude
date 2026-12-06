@@ -70,7 +70,8 @@ Domains to avoid: **TODO** (e.g. gambling, adtech)
 | Company stage & domain preference | 15 |
 | Seniority & compensation signals | 10 |
 
-Shortlist ≥ 65. Prepare automatically (scheduled runs) only ≥ 75.
+- **Shortlist threshold: 65.** Jobs scoring at least this are `shortlisted`; the rest are `skipped`.
+- **Auto-prepare threshold: 75.** Scheduled runs prepare applications only for jobs scoring at least this.
 
 ## Pipeline settings
 - **Gmail account connected to Claude: TODO.** If it differs from the email on your CV,

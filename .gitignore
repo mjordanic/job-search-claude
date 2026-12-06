@@ -1,5 +1,6 @@
 # Personal data: its own private git repo (see README)
 /data/
+/.init_data.*/
 
 # local tools
 .lavish/

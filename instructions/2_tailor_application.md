@@ -4,10 +4,18 @@ Input: a shortlist entry or a job URL. Output: a complete application folder.
 
 ## 1. Create the folder
 ```bash
-scripts/new_application.sh "CompanyName" "Short-Role"
+scripts/new_application.sh "Company Name" "Short-Role" "Exact role title from the ad"
 # → data/applications/YYYY-MM-DD_CompanyName_Short-Role/ with notes.md, email.md, answers.md,
 #   cover_letter_CompanyName.tex and CV_<name>_CompanyName.tex (copy of the master)
 ```
+- Company: the name as the company writes it (`&`, accents and spaces are fine). The folder
+  and file names use a cleaned form of it (e.g. `Procter & Gamble` → `Procter-Gamble`).
+- Short-Role: a short slug for the folder name only.
+- Exact role title: the title as written in the ad. It goes into the email subject, the cover
+  letter and the CV comment; without it, the slug is used with `-` turned into spaces.
+- Your name, email, website, LinkedIn and location come from "Identity & contact" in
+  `data/profile/profile.md`. If any are still TODO there, the script says so and leaves
+  `{{NAME}}`-style placeholders; ask the user for the values.
 
 ## 2. Fill `notes.md` (do this before writing anything)
 - **Job ad snapshot:** paste the full ad text (ads disappear) + URL + date.
@@ -51,7 +59,10 @@ Build and check:
 scripts/build_pdf.sh data/applications/<folder>/CV_<name>_CompanyName.tex
 pdftotext data/applications/<folder>/CV_<name>_CompanyName.pdf - | head -50   # text layer readable?
 ```
-Check page count (`pdfinfo`), and look at the PDF once (render page 1 to an image if you can).
+`build_pdf.sh` prints the page count and a text-layer check. Both need poppler (`pdfinfo`,
+`pdftotext`); if it prints a WARNING that they're missing, the 2-page limit and the text layer
+are **not** checked: tell the user to install poppler (README) rather than reporting the CV as
+checked. Look at the PDF once (render page 1 to an image if you can).
 
 ## 4. Cover letter (only if the ad asks for one, or the channel is email)
 - `cover_letter_CompanyName.tex` from the template; ≤ 1 page, 3–4 short paragraphs:
@@ -79,7 +90,8 @@ restriction and how it was handled in `notes.md`.
 
 ## 5. Email (`email.md`): when the apply channel is email
 Fill the template: To (published address + source), Subject, 120–180 word body (not the
-cover letter pasted), attachment list (PDF names). If the channel is an ATS form, write
+cover letter pasted), attachment list (PDF names); delete the template's `<!-- -->` comments.
+If the channel is an ATS form, replace the template text with
 "Channel: form, see answers.md" and still prepare a 2–3 sentence version as a LinkedIn note
 to the hiring manager.
 
@@ -87,6 +99,18 @@ to the hiring manager.
 Answer each question verbatim-headed, in the candidate's voice, concrete, within any word limit, using
 only true facts. Mark any answer that needs their input with **TODO**.
 
-## 7. Update tracker and report
+## 7. Check, update tracker and report
+First delete the files the chosen channel does not use: `cover_letter_CompanyName.tex`
+(and its PDF) when section 4 did not apply, `answers.md` when section 6 did not apply. The
+checks then run only on files that will be used. Run both and fix everything they report
+before calling it ready:
+```bash
+scripts/check_placeholders.py data/applications/<folder>   # {{…}}, "Your Name", PARAGRAPH n, TODO, comments in email.md
+scripts/check_links.py data/applications/<folder>/*.pdf data/applications/<folder>/email.md \
+  data/applications/<folder>/answers.md   # redirect/tracking-wrapped links; omit answers.md if deleted
+```
+`check_links.py` runs only on what leaves the computer (PDFs, `email.md`, `answers.md`), not
+on `notes.md`.
+A `TODO` that needs the candidate's input stays, and goes into the report instead.
 Set status `cv_ready` in `data/applications.csv`, fill `folder`, `apply_channel`, `contact`.
 Report: folder path, score, top 3 matched requirements, gaps, anything that needs their decision.

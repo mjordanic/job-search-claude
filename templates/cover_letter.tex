@@ -1,4 +1,5 @@
-% Cover letter template. Copy to data/templates/cover_letter.tex and replace YOUR NAME, city, email and links.
+% Cover letter template. scripts/new_application.sh fills the {{PLACEHOLDERS}} (identity from
+% data/profile/profile.md). For your own layout or signature, copy it to data/templates/cover_letter.tex.
 % Tailored for: {{ROLE}}, {{COMPANY}}
 % Same look as the CV. One page. Compile with: scripts/build_pdf.sh <this file>
 \documentclass[11pt,a4paper]{article}
@@ -11,11 +12,12 @@
 \usepackage{lmodern}
 \usepackage[a4paper,margin=2.2cm,top=1.8cm,bottom=1.8cm]{geometry}
 \usepackage[hidelinks,pdfusetitle]{hyperref}
+\urlstyle{same}
 \usepackage{xcolor}
 
 \hypersetup{
-  pdftitle={Your Name - Cover Letter - {{ROLE}} - {{COMPANY}}},
-  pdfauthor={Your Name},
+  pdftitle={{{NAME}} - Cover Letter - {{ROLE}} - {{COMPANY}}},
+  pdfauthor={{{NAME}}},
   pdfsubject={Cover Letter}
 }
 
@@ -29,11 +31,11 @@
 
 % ---------------- HEADER (matches CV) ----------------
 \begin{center}
-  {\LARGE\bfseries Your Name}\\[3pt]
-  City, Country \textbar{}
-  \href{mailto:you@example.com}{you@example.com} \textbar{}
-  \href{https://example.com}{example.com} \textbar{}
-  \href{https://www.linkedin.com/in/your-profile/}{LinkedIn}
+  {\LARGE\bfseries {{NAME}}}\\[3pt]
+  {{LOCATION}} \textbar{}
+  \href{mailto:{{EMAIL}}}{\nolinkurl{{{EMAIL}}}} \textbar{}
+  \href{{{WEBSITE}}}{{{WEBSITE_LABEL}}} \textbar{}
+  \href{{{LINKEDIN}}}{LinkedIn}
 \end{center}
 {\color{accent}\rule{\linewidth}{0.6pt}}
 
@@ -57,6 +59,6 @@ PARAGRAPH 3
 PARAGRAPH 4
 
 Best regards,\\[4pt]
-Your Name
+{{NAME}}
 
 \end{document}

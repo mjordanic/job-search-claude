@@ -1,5 +1,8 @@
 # Step 1b: LinkedIn job alerts → jobs found elsewhere
 
+Runs before step 1. This step only finds each alert job off LinkedIn; step 1 scores,
+shortlists and records the `resolved` ones (section 4).
+
 LinkedIn alerts arrive by email. We read **only the email** and then find each job on
 the company's own careers page or ATS. **Claude never opens, fetches, searches or browses
 linkedin.com**: not the job links in the email, not "See all jobs", not with the browser.
@@ -29,7 +32,7 @@ Read the message with `get_thread` / `get_message` (plain text), then do one of:
   because of tracking links, so don't copy it out. Write one compact line per job to
   `data/linkedin/incoming/<message_id>.jsonl`:
   ```json
-  {"job_id": "4497847655", "title": "Senior Data Scientist", "company": "Acme", "location": "Austin, TX (Remote)", "easy_apply": false, "actively_recruiting": false}
+  {"job_id": "1234567890", "title": "Senior Data Scientist", "company": "Acme", "location": "Austin, TX (Remote)", "easy_apply": false, "actively_recruiting": false}
   ```
   `job_id` = the number in `/jobs/view/<number>/` of that job's links. Then:
   `python3 scripts/linkedin_alerts.py ingest data/linkedin/incoming/<message_id>.jsonl --message-id <id> --alert-date YYYY-MM-DD --query "<alert keywords>"`
@@ -39,11 +42,19 @@ following `data/profile/profile.md`:
 - `not_remote` (no "Remote", and not in a city from `data/linkedin/local_cities.txt`) → `filtered`
 - `local_onsite` (on-site/hybrid in one of those local cities) → `new`, check on-site days
 - `us_only` (e.g. "United States (Remote)", "Columbus, OH (Remote)") → `new`: in scope as
-  B2B contractor; the legal hard filters are checked on the real ad in step 3
+  B2B contractor; the legal hard filters are checked on the real ad in section 3 below
 - `eu_ok` / `unclear` → `new`
 - already in `data/applications.csv` → `skipped`
 
 Check the parsed list against the email once per run (count of jobs, companies).
+
+What `ingest` does when something is off:
+- **No jobs in the email** (not an alert, or a layout the parser doesn't know): it prints a
+  WARNING, records the message as processed and exits 0, so the email isn't retried on every
+  run. Mention that email in the report so the user can look at it.
+- **Bad `.jsonl` lines** (not JSON, or no numeric `job_id`): it saves the valid lines, lists the
+  bad ones, does **not** record the message, and exits 1. Fix or remove those lines and run the
+  same `ingest` command again; jobs already saved are not duplicated.
 
 **Mark as read:** once an alert email has been ingested and checked, mark it as read in
 Gmail (remove the `UNREAD` label with the Gmail connector). Do this only after the
@@ -74,11 +85,11 @@ Never archive, label-move or delete alert emails (leave the mailbox as it is).
    Easy Apply jobs are often **only** on LinkedIn. Mark them `linkedin_only`; the report
    gives the user the clean link to open themselves.
 
-## 4. Hand over to the normal pipeline
-For each `resolved` job: score it with the rubric (step 1). Then add it to `data/applications.csv`
-with `source=linkedin-alert`, `url=<external_url>`, and the LinkedIn link in `notes`.
-Use status `shortlisted` if it scores 65 or more, otherwise `skipped`. Then set the inbox row
-to `promoted`. From here on, step 2 (tailoring) uses only the external ad.
+## 4. Hand over to step 1
+Don't score or add anything to `data/applications.csv` here. Step 1
+(`instructions/1_find_jobs.md`, source 0) takes every `resolved` job, scores it with the rubric,
+writes it to the shortlist and `data/applications.csv`, and then sets the inbox row to
+`promoted`. From there on, step 2 (tailoring) uses only the external ad.
 
 ## 5. Report (part of the run summary)
 ```
