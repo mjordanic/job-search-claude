@@ -223,7 +223,7 @@ in Claude Desktop a new session, fills them (`instructions/4_browser_forms.md`).
 
 **Helpers on the cheapest model.** Every subagent that reads pages or emails (alert emails,
 employer-site lookups, job ads, long job lists) runs on the cheapest model (e.g. Haiku),
-except the form helper above; only judging, hard-filter decisions and scoring stay in the main
+except the form helper above and tailoring helpers (step 2, strongest model); only judging, hard-filter decisions and scoring stay in the main
 session, on the model above. The playbooks say which work goes to a helper. Where subagents are not available (e.g. Claude
 Desktop) the main session does that work itself.
 
