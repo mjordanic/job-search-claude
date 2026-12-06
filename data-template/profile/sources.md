@@ -27,7 +27,8 @@
    see "Reading postings" below):
    - https://remoteok.com (tags: ai, machine-learning, llm)
    - https://weworkremotely.com (Programming / Data categories)
-   - https://wellfound.com/jobs (filter Remote + company stage; good for startups)
+   - Wellfound: alert emails only (`from:team@hi.wellfound.com`, step 1b); saved searches
+     Remote + company stage; good for startups
    - https://www.workingnomads.com, https://remotive.com, https://euremotejobs.com
    - https://jobs.ashbyhq.com, https://boards.greenhouse.io, https://jobs.lever.co: search
      `site:jobs.ashbyhq.com "remote" "AI engineer"` etc. to find companies; then list each
