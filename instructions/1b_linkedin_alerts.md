@@ -24,34 +24,30 @@ If the user says they opened alerts in the connected Gmail account themselves (s
 but were never processed), run once with `newer_than:7d` instead of `is:unread`.
 
 ## 2. Ingest each new email
-Read the message with `get_thread` / `get_message` (plain text), then do one of:
+Read the message with `get_thread` / `get_message` (plain text), then:
 
-- **A. Raw text (preferred when the body is available as a file),** e.g. a saved .txt/.eml:
-  `python3 scripts/linkedin_alerts.py ingest <file> --message-id <id> --alert-date YYYY-MM-DD`
-- **B. Extract yourself (normal path in a chat or scheduled run).** The email body is long
-  because of tracking links, so don't copy it out. Write one compact line per job to
-  `data/linkedin/incoming/<message_id>.jsonl`:
-  ```json
-  {"job_id": "1234567890", "title": "Senior Data Scientist", "company": "Acme", "location": "Austin, TX (Remote)", "easy_apply": false, "actively_recruiting": false}
-  ```
-  `job_id` = the number in `/jobs/view/<number>/` of that job's links. Then:
-  `python3 scripts/linkedin_alerts.py ingest data/linkedin/incoming/<message_id>.jsonl --message-id <id> --alert-date YYYY-MM-DD --query "<alert keywords>"`
+The email body is long because of tracking links, so don't copy it out. Write one compact
+line per job to `data/linkedin/incoming/<message_id>.jsonl`:
+```json
+{"job_id": "1234567890", "title": "Senior Data Scientist", "company": "Acme", "location": "Austin, TX (Remote)", "easy_apply": false, "actively_recruiting": false}
+```
+`job_id` = the number in `/jobs/view/<number>/` of that job's links. Then:
+`python3 scripts/linkedin_alerts.py ingest data/linkedin/incoming/<message_id>.jsonl --message-id <id> --alert-date YYYY-MM-DD --query "<alert keywords>"`
 
-The script deduplicates by job id, records the message as processed, and pre-filters
-following `data/profile/profile.md`:
-- `not_remote` (no "Remote", and not in a city from `data/linkedin/local_cities.txt`) → `filtered`
-- `local_onsite` (on-site/hybrid in one of those local cities) → `new`, check on-site days
-- `us_only` (e.g. "United States (Remote)", "Columbus, OH (Remote)") → `new`: in scope as
-  B2B contractor; the legal hard filters are checked on the real ad in section 3 below
-- `eu_ok` / `unclear` → `new`
-- already in `data/applications.csv` → `skipped`
+The script deduplicates by job id, records the message as processed, and marks a job already in
+`data/applications.csv` (same company and title) as `skipped`. It does not judge location or work
+mode: every other job is `new`. **You** read each job's location and title against
+`data/profile/profile.md` (work mode, regions, hard filters) and set `filtered` with the reason
+for every job that clearly does not fit:
+`python3 scripts/linkedin_alerts.py set <job_id> status=filtered notes="<reason>"`.
+When the location line is not enough to decide, leave the job `new`; section 3 checks the real ad.
 
-Check the parsed list against the email once per run (count of jobs, companies).
+Check the ingested list against the email once per run (count of jobs, companies).
 
 What `ingest` does when something is off:
-- **No jobs in the email** (not an alert, or a layout the parser doesn't know): it prints a
-  WARNING, records the message as processed and exits 0, so the email isn't retried on every
-  run. Mention that email in the report so the user can look at it.
+- **No jobs in the email** (not an alert, or no job lines): it prints a WARNING, records the
+  message as processed and exits 0, so the email isn't retried on every run. Mention that email
+  in the report so the user can look at it.
 - **Bad `.jsonl` lines** (not JSON, or no numeric `job_id`): it saves the valid lines, lists the
   bad ones, does **not** record the message, and exits 1. Fix or remove those lines and run the
   same `ingest` command again; jobs already saved are not duplicated.
@@ -96,12 +92,13 @@ writes it to the shortlist and `data/applications.csv`, and then sets the inbox 
 LinkedIn alerts: N emails, M jobs (K new)
  • resolved → shortlisted: Company – Role – score – external link
  • linkedin_only (open yourself): Company – Role – https://www.linkedin.com/jobs/view/<id>/
- • filtered: X (US-only Y, not remote Z, clearance W)
+ • filtered: X (with the reasons, e.g. region Y, not remote Z, clearance W)
 ```
 
 ## Tuning the alerts (tell the user when the alerts bring mostly misses)
-- US + Remote alerts are fine (B2B route), but many US roles turn out to need clearance or
-  citizenship. Keep at least one alert with location **European Union** + Remote as well.
-- Use the target titles from `data/profile/profile.md`,
-  not only "data scientist".
+- Create alerts for your titles, location and work mode (the target roles, regions and work
+  mode in `data/profile/profile.md`). If a region is only partly in scope (for example
+  country-restricted remote roles), keep a separate alert for it, so a miss shows which alert
+  is off.
+- Use all the target titles from `data/profile/profile.md`, not only the most obvious one.
 - If most jobs end as `linkedin_only` (Easy Apply), say so: those cost the user manual time.

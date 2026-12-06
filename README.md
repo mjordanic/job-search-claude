@@ -67,7 +67,7 @@ job-search-claude/            ← this repo (public scaffold)
 │   ├── build_pdf.sh          ← .tex → PDF, cleans aux files, checks the text layer
 │   ├── check_links.py        ← fails on redirect/tracking-wrapped links
 │   ├── check_placeholders.py ← fails on template placeholders left in an application
-│   ├── linkedin_alerts.py    ← LinkedIn alert inbox (parses emails, never contacts LinkedIn)
+│   ├── linkedin_alerts.py    ← LinkedIn alert inbox (bookkeeping only, never contacts LinkedIn)
 │   ├── tracker.py            ← dedupe / seen / add / set / show rows of applications.csv
 │   ├── ats_jobs.py           ← job lists from Greenhouse, Lever, Ashby, Workable boards
 │   ├── hn_jobs.py            ← job posts from HN "Ask HN: Who is hiring?"
@@ -84,7 +84,7 @@ job-search-claude/            ← this repo (public scaffold)
     ├── seen.txt              ← URLs of candidates judged in earlier runs (delete to see them all again)
     ├── applications/         ← one folder per application
     ├── shortlists/           ← one file per search run
-    └── linkedin/             ← alert inbox, local_cities.txt
+    └── linkedin/             ← alert inbox
 ```
 
 Your personal data never touches this repo: `data/` is ignored by `.gitignore` and is a
@@ -143,7 +143,6 @@ Fill in every **TODO** in:
 - `data/profile/application_answers.md`: the standard answers forms ask for (contact
   details, work authorisation, notice period, salary…).
 - `data/profile/projects.md`: your portfolio projects, with short and long descriptions.
-- `data/linkedin/local_cities.txt`: cities where some on-site days are OK (optional).
 
 The more concrete these files are, the better the scoring and the tailoring. Claude may only
 claim what is written here or in your CV.

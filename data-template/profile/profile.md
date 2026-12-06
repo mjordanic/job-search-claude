@@ -18,8 +18,7 @@
 - **Work mode: TODO** (on-site / hybrid / remote, and where. E.g. "on-site or hybrid in Berlin,
   up to 40 km commute", or "fully remote, within EU/EMEA or worldwide. Occasional travel OK.")
   On-site allowance, if any: **TODO** (e.g. "up to 1 day/week on site in Berlin"). Anything more
-  on site, or on site elsewhere, counts as "not remote". List those cities in
-  `data/linkedin/local_cities.txt` too.
+  on site, or on site elsewhere, counts as "not remote".
 - **Country-restricted remote (only if you work remotely; else delete): TODO** decide: apply to "Remote, US only" / "UK only" roles as a
   B2B contractor (through your own company or an EOR/contractor platform such as Deel)? If yes,
   say through which company, and these roles are scored like any other remote role.

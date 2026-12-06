@@ -1,4 +1,0 @@
-# Cities where some on-site days are acceptable (see profile.md "Work mode").
-# One per line, lowercase. Used by scripts/linkedin_alerts.py to pre-filter alerts.
-# Example:
-# berlin
