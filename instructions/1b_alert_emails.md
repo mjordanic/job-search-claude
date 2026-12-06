@@ -50,11 +50,17 @@ Then:
 (`<sender name>` is the short name of section 6: `linkedin`, `wellfound`, ... or the board's
 name in lower case.)
 
-The script deduplicates by source + job key (also a job listed twice in one email) and records
-the message as processed. It does not judge anything: every new job is `new`. A job whose
+The script skips a job only when its board `job_id` is already in the inbox, and records the
+message as processed. It does not judge anything: every new job is `new`. A job whose
 company + title match a row of `data/applications.csv` gets a note naming that row; **you**
 decide whether it is the same job (then `status=skipped notes="same as tracker id N"`) or
-another opening. **You** also read each job's location and title against
+another opening. A job without a `job_id` whose company + title match an earlier inbox row
+(from an earlier email, or listed twice in this one) is also kept, under its own key
+(`…-2`, `…-3`), with a note such as `same company + title as inbox row wellfound:acme-ml-engineer
+(filtered, Berlin): same job?`. Judge it from that note: if it is the same job, set it like
+the earlier row (`status=skipped notes="same as <row>"`, or `status=filtered` with the earlier
+row's reason) without opening the posting again; only when the note leaves it open (e.g. a
+new location or work mode) treat it as a new job. **You** also read each job's location and title against
 `data/profile/profile.md` (work mode, regions, hard filters) and set `filtered` with the reason
 for every job that clearly does not fit:
 `python3 scripts/alert_emails.py set <job_id> status=filtered notes="<reason>"`
@@ -132,8 +138,9 @@ personal details.
 - Sender: `team@hi.wellfound.com`. Subject `New job: <title> at <company>, and N more matches -
   Wellfound`. The subject names one job, but the body lists **all N + 1**.
 - The body groups jobs under "Your job alerts for: <keywords>", one group per saved alert; put
-  those keywords in each line's `query`. The same job can appear under two alerts (the script
-  keeps one).
+  those keywords in each line's `query`. The same job can appear under two alerts, or again
+  in a later email: the script keeps each repeat with a "same job?" note naming the earlier
+  row (section 2); settle it from the note.
 - Per job: the title, then `<Company> / <size> Employees`, then
   `<salary> • <equity> | <locations> | <years> of exp` (salary and equity are often missing),
   then badges ("Actively Hiring", "Promoted", stage), sometimes an "Our take" paragraph.

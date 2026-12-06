@@ -191,12 +191,30 @@ check "alerts: job_id with a space is a bad line" exits 1 "$AE" ingest "$W" --so
 grep -v 'has space' "$W" > "$W.fixed" && mv "$W.fixed" "$W"
 check "alerts: no job_id needed when company + title are there" "$AE" ingest "$W" --source Wellfound --message-id msg-2
 check "alerts: source name normalised, key from company + title" grep -q '^wellfound:example-labs-founding-ai-engineer,wellfound,' "$INB"
-check "alerts: same job twice in one email stored once" test "$(grep -c '^wellfound:example-labs-founding-ai-engineer,' "$INB")" -eq 1
+check "alerts: same company + title twice in one email both kept" grep -q '^wellfound:example-labs-founding-ai-engineer-2,' "$INB"
+check "alerts: in-email repeat is new with a note naming the earlier row" \
+  prints "same company + title as inbox row wellfound:example-labs-founding-ai-engineer (new, Remote): same job?" "$AE" pending
+check "alerts: rerun after a bad line adds no repeats" test "$(grep -c '^wellfound:example-labs-founding-ai-engineer' "$INB")" -eq 2
 check "alerts: per-line query stored" grep -q "machine learning" "$INB"
 check "alerts: no board link without a board id (never one from the email)" \
   test "$(grep '^wellfound:gamma-co-data-analyst,' "$INB" | cut -d, -f10)" = ""
 check "alerts: board_only status accepted" "$AE" set wellfound:gamma-co-data-analyst status=board_only
 check "alerts: pending lists the source key" prints "wellfound:example-labs-founding-ai-engineer" "$AE" pending
+check "alerts: set filtered on a no-id job" "$AE" set wellfound:gamma-co-data-analyst status=filtered notes="Berlin on-site"
+echo '{"title": "Data Analyst", "company": "Gamma Co", "location": "Remote"}' > "$WORK/msg-4.jsonl"
+check "alerts: repeat in a later email is not dropped" "$AE" ingest "$WORK/msg-4.jsonl" --source wellfound --message-id msg-4
+check "alerts: later repeat gets its own key and a note with status and location" \
+  prints "wellfound:gamma-co-data-analyst-2"$'\t'"Gamma Co"$'\t'"Data Analyst"$'\t'"Remote"$'\t'"easy_apply=no"$'\t'"same company + title as inbox row wellfound:gamma-co-data-analyst (filtered, Berlin): same job?" "$AE" pending
+check "alerts: the repeat can be set by its key" "$AE" set wellfound:gamma-co-data-analyst-2 status=skipped
+echo '{"job_id": "1234567890", "title": "ML Engineer", "company": "Acme", "location": "Germany (Remote)"}' > "$WORK/msg-5.jsonl"
+check "alerts: repeated board id in a later email ingests fine" "$AE" ingest "$WORK/msg-5.jsonl" --source linkedin --message-id msg-5
+check "alerts: repeated board id still deduplicated" test "$(grep -c '^linkedin:1234567890' "$INB")" -eq 1
+printf '%s\n' '{"title": "Μηχανικός", "company": "Εταιρεία"}' '{"title": "Αναλυτής", "company": "Άλλη"}' > "$WORK/msg-6.jsonl"
+check "alerts: non-Latin company + title ingest" "$AE" ingest "$WORK/msg-6.jsonl" --source stepstone --message-id msg-6
+check "alerts: non-Latin jobs get distinct, non-empty keys" \
+  test "$(grep '^stepstone:[^,]' "$INB" | cut -d, -f1 | sort -u | wc -l)" -eq 2
+echo '{"title": "!!", "company": "--"}' > "$WORK/msg-7.jsonl"
+check "alerts: company + title without letters is a bad line" exits 1 "$AE" ingest "$WORK/msg-7.jsonl" --source stepstone --message-id msg-7
 
 # company + title already in applications.csv: flagged for Claude, never skipped by the script
 printf '%s\n' 'id,date_found,company,role,url,source,location_remote,company_stage,fit_score,status,folder,apply_channel,contact,date_drafted,date_sent,next_action,notes' \
@@ -219,6 +237,12 @@ check "alerts: legacy inbox moved to data/alerts" sh -c '"$1" seen m-old && test
 check "alerts: legacy row upgraded (key, board link, board_only)" prints "linkedin:555" "$L/scripts/alert_emails.py" show board_only
 check "alerts: legacy row can be set by its new key" "$L/scripts/alert_emails.py" set linkedin:555 status=filtered
 check "alerts: legacy file rewritten with the new header" test "$(head -n 1 "$L/data/alerts/inbox.csv" | cut -d, -f1-2)" = "job_id,source"
+L2="$(scaffold legacy2)"
+mkdir -p "$L2/data/linkedin" "$L2/data/alerts/incoming"
+echo m-old > "$L2/data/linkedin/processed_messages.txt"
+check "alerts: old and new inbox both present is an error naming both" \
+  prints "data/linkedin" sh -c '"$1" pending 2>&1; test $? -ne 0' _ "$L2/scripts/alert_emails.py"
+check "alerts: old inbox left in place when both exist" test -f "$L2/data/linkedin/processed_messages.txt"
 
 # ------------------------------------------------------------------ tracker.py
 FX="$REPO/tests/fixtures"

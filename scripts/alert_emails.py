@@ -3,7 +3,7 @@
 jobs to look up on the employer's own site. It never contacts a job board: it only keeps
 records of what Claude read in emails you already received.
 
-Inbox file: data/alerts/inbox.csv (one row per job, deduplicated by source + job key).
+Inbox file: data/alerts/inbox.csv (one row per job, deduplicated by source + board job id).
 
 Commands
   ingest FILE.jsonl --source NAME --message-id ID [--alert-date YYYY-MM-DD] [--query "keywords"]
@@ -15,11 +15,12 @@ Commands
         key is made from company + title. easy_apply and query are optional (query overrides
         --query, for emails that group jobs under several alerts).
         New jobs are appended with status `new`. A job whose company + title match a row of
-        applications.csv keeps `new` and gets a note naming that row: Claude decides whether
-        it is the same job. The script does not judge location or work mode either: Claude
-        sets `filtered` itself, with a reason in `notes`, using data/profile/profile.md.
-        Known job keys are skipped. The message id is remembered so an email is never
-        processed twice (see `seen`).
+        applications.csv, or (without a board id) an earlier inbox row, keeps `new` and gets a
+        note naming that row: Claude decides whether it is the same job. Such an inbox repeat
+        gets its own key (…-2, …-3). The script does not judge location or work mode either:
+        Claude sets `filtered` itself, with a reason in `notes`, using data/profile/profile.md.
+        Only a known board job id is skipped. The message id is remembered so an email is
+        never processed twice (see `seen`).
         A file with no jobs is still recorded as processed (with a warning), so the email is
         not retried forever. A line that is not valid JSON, has a bad job_id, or has neither
         a job_id nor company + title is reported and skipped; the valid lines are saved, the
@@ -68,7 +69,10 @@ BOARD_URLS = {"linkedin": "https://www.linkedin.com/jobs/view/{}/"}
 
 # ---------------------------------------------------------------- storage
 def migrate_legacy() -> None:
-    if LEGACY.is_dir() and not ALERTS.exists():
+    if LEGACY.is_dir() and ALERTS.exists():
+        sys.exit(f"both {LEGACY} (old inbox) and {ALERTS} exist: move the old files into "
+                 f"{ALERTS} (or delete {LEGACY} if it holds nothing you need), then run again")
+    if LEGACY.is_dir():
         LEGACY.rename(ALERTS)
         print(f"moved {LEGACY} to {ALERTS}", file=sys.stderr)
 
@@ -121,7 +125,7 @@ def record_seen(msg_id: str) -> None:
 
 # ---------------------------------------------------------------- commands
 def slug(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return re.sub(r"[\W_]+", "-", text.casefold()).strip("-")
 
 
 def read_jsonl(raw: str) -> tuple[list[dict], list[str]]:
@@ -147,7 +151,11 @@ def read_jsonl(raw: str) -> tuple[list[dict], list[str]]:
         if not jid and not (job["company"] and job["title"]):
             errors.append(f"line {n}: needs a job_id, or a company and a title")
             continue
-        job["job_id"], job["key"] = jid, jid or slug(f"{job['company']} {job['title']}")
+        key = jid or slug(f"{job['company']} {job['title']}")
+        if not key:
+            errors.append(f"line {n}: company and title have no letters or digits")
+            continue
+        job["job_id"], job["key"] = jid, key
         jobs.append(job)
     return jobs, errors
 
@@ -177,19 +185,39 @@ def cmd_ingest(a: argparse.Namespace) -> int:
         return 0
 
     rows = read_inbox()
+    before = len(rows)
     known = {r["job_id"] for r in rows}
     tracked = tracker_rows()
+    in_this_email: dict[str, int] = {}
     added = 0
     for j in jobs:
         key = f"{source}:{j['key']}"
-        if key in known:
-            print(f"  = {key} already in inbox ({j['company']} – {j['title']})")
-            continue
-        notes = ""
+        notes = []
+        if j["job_id"]:
+            if key in known:
+                print(f"  = {key} already in inbox ({j['company']} – {j['title']})")
+                continue
+        else:
+            same = [i for i, r in enumerate(rows) if r["source"] == source
+                    and r["company"].casefold() == j["company"].casefold()
+                    and r["title"].casefold() == j["title"].casefold()]
+            in_this_email[key] = n = in_this_email.get(key, 0) + 1
+            if msg_id and sum(1 for i in same if i < before and rows[i]["alert_message_id"] == msg_id) >= n:
+                print(f"  = {key} already saved from this email ({j['company']} – {j['title']})")
+                continue
+            if same:
+                prev = rows[same[-1]]
+                notes.append(f"same company + title as inbox row {prev['job_id']} "
+                             f"({prev['status']}, {prev['location'] or 'no location'}): same job?")
+            base, i = key, 1
+            while key in known:
+                i += 1
+                key = f"{base}-{i}"
         match = tracked.get((j["company"].lower(), j["title"].lower()))
         if match:
-            notes = (f"same company + title as applications.csv id {match.get('id', '?')} "
-                     f"({match.get('status', '')}, {match.get('url', '')}): same job?")
+            notes.append(f"same company + title as applications.csv id {match.get('id', '?')} "
+                         f"({match.get('status', '')}, {match.get('url', '')}): same job?")
+        notes = "; ".join(notes)
         board_url = BOARD_URLS[source].format(j["job_id"]) if j["job_id"] and source in BOARD_URLS else ""
         rows.append({
             "job_id": key, "source": source, "alert_date": alert_date, "alert_message_id": msg_id,
