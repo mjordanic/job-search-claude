@@ -27,12 +27,16 @@ Search terms: build them from the profile's target titles, work mode and locatio
 languages the ads may be written in). Include country-restricted remote roles only if
 `data/profile/profile.md` puts them in scope.
 
-### Setting up the sources (when `sources.md` is missing or has only its standard rows)
+### Setting up the sources
+Only when `data/profile/sources.md` is missing or has no rows beyond the three standard ones,
+and has no `Extra sources: declined` line.
 Before searching, ask the user for their field, location and work mode (if the profile does
 not already say). Propose 8–15 sources that fit: national and field-specific boards, their
 alert emails, employers' careers pages, feeds. Try each once (does it answer? does it have a
 feed? is it alert-email only?), then write the table in `data/profile/sources.md` with the
-user: one row per source, how to read it, and notes (search terms, what worked).
+user: one row per source, how to read it, and notes (search terms, what worked). If the user
+chooses to keep only the standard rows, write the line `Extra sources: declined` into
+`sources.md` so setup is not offered again.
 
 ## Target companies
 Listed in `data/profile/profile.md` ("Target companies"); check each careers page every run

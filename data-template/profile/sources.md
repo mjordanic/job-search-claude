@@ -3,7 +3,9 @@
 > Where step 1 looks for jobs (`instructions/1_find_jobs.md`). Free text: one row per source.
 > If the table below has only the three standard rows, Claude asks about your field, location
 > and work mode on the first search run, proposes sources, tries each once and fills the
-> table in with you. Edit it any time: add, remove or reword rows.
+> table in with you. If you keep only the standard rows, Claude adds the line
+> `Extra sources: declined` and stops asking; delete that line to run the setup again.
+> Edit it any time: add, remove or reword rows.
 > Large general boards (Indeed, StepStone, Glassdoor, LinkedIn) refuse automated reading: use
 > their saved-search **alert emails**, sent to the Gmail account connected to Claude.
 

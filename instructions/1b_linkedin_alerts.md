@@ -87,7 +87,7 @@ Never archive, label-move or delete alert emails (leave the mailbox as it is).
 
 ## 4. Hand over to step 1
 Don't score or add anything to `data/applications.csv` here. Step 1
-(`instructions/1_find_jobs.md`, source 0) takes every `resolved` job, scores it with the rubric,
+(`instructions/1_find_jobs.md`, "Alert emails" under "Sources") takes every `resolved` job, scores it with the rubric,
 writes it to the shortlist and `data/applications.csv`, and then sets the inbox row to
 `promoted`. From there on, step 2 (tailoring) uses only the external ad.
 
