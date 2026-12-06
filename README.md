@@ -73,7 +73,7 @@ job-search-claude/            ← this repo (public scaffold)
 │   ├── check_links.py        ← fails on redirect/tracking-wrapped links
 │   ├── check_placeholders.py ← fails on template placeholders left in an application
 │   ├── linkedin_alerts.py    ← LinkedIn alert inbox (parses emails, never contacts LinkedIn)
-│   ├── tracker.py            ← dedupe / add / set / show rows of applications.csv
+│   ├── tracker.py            ← dedupe / seen / add / set / show rows of applications.csv
 │   ├── ats_jobs.py           ← job lists from Greenhouse, Lever, Ashby, Workable boards
 │   ├── hn_jobs.py            ← job posts from HN "Ask HN: Who is hiring?"
 │   └── webtext.py            ← shared fetch / HTML-to-text helpers for ats_jobs and hn_jobs
@@ -86,6 +86,7 @@ job-search-claude/            ← this repo (public scaffold)
     ├── cv/CV_<name>.tex      ← your master CV (never edited per job)
     ├── templates/            ← optional personalised templates (override templates/)
     ├── applications.csv      ← tracker: one row per job
+    ├── seen.txt              ← URLs of earlier runs' candidates (delete to see them all again)
     ├── applications/         ← one folder per application
     ├── shortlists/           ← one file per search run
     └── linkedin/             ← alert inbox, local_cities.txt
@@ -101,9 +102,9 @@ to run each one. They need only Python 3 (standard library) and can be run by ha
 
 | Script | What it does |
 |---|---|
-| `scripts/tracker.py` | `dedupe` drops jobs (JSONL) already in `applications.csv` (same URL, or same company + role unless both URLs are on the same host; HN posts always match on company + role); `add` / `set` write a row with checked fields and statuses; `show` prints one row or a compact table. Claude never has to read the whole tracker. |
-| `scripts/ats_jobs.py` | Lists a company's open jobs from its public Greenhouse, Lever, Ashby or Workable board feed (`ashby:acme` or the board URL) as JSONL, with the board's own location and remote fields. No title or remote filtering (Claude judges fit); `--max-age` drops old postings. |
-| `scripts/hn_jobs.py` | Lists the posts of the latest HN "Who is hiring?" thread (HN Algolia API) as JSONL: link, date, first line and the start of each post. No filtering; Claude judges fit. |
+| `scripts/tracker.py` | `dedupe` drops jobs (JSONL) whose URL is already in `applications.csv` or `data/seen.txt`, and keeps a job with the same company + role as a row but another URL, with a note naming that row; `seen` adds a run's candidate URLs to `data/seen.txt` (delete it to see every job again); `add` / `set` write a row with checked fields and statuses (`add` refuses only a known URL); `show` prints one row or a compact table. Claude never has to read the whole tracker. |
+| `scripts/ats_jobs.py` | Lists a company's open jobs from its public Greenhouse, Lever, Ashby or Workable board feed (`ashby:acme` or the board URL) as JSONL, with the board's own location and remote fields. No title, age or remote filtering (Claude judges fit). |
+| `scripts/hn_jobs.py` | Lists the posts of the latest HN "Who is hiring?" thread (HN Algolia API) as JSONL: link, date, the full text and the links of each post. No filtering; Claude judges fit. |
 
 Run `python3 scripts/<name>.py --help` for the options.
 

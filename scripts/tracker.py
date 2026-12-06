@@ -3,25 +3,28 @@
 
 Commands
   dedupe [FILE]       read job candidates as JSONL (one {"company", "role", "url", ...} per line)
-                      from FILE or stdin and print only those not in the tracker yet. A job is
-                      known when its URL (ignoring http/https, www., a trailing /, #fragment and
-                      utm_ parameters) is already in a row, or its company + role (ignoring case and
-                      punctuation) is, unless both URLs are on the same host: different
-                      postings on one job board (e.g. one per location) are different jobs.
-                      Hacker News posts (news.ycombinator.com) always match on company + role,
-                      since each month's thread reposts the same job under a new item.
-                      The count of dropped jobs goes to stderr.
+                      from FILE or stdin and drop only those whose URL (ignoring http/https, www.,
+                      a trailing /, #fragment and utm_ parameters) is already in a tracker row, in
+                      data/seen.txt, or earlier in the same input. A job whose company + role
+                      (ignoring case and punctuation) matches a row is kept, with a "known" note
+                      naming that row (e.g. "id 12 skipped: US only"), for Claude to judge.
+                      The counts go to stderr.
   dedupe --url URL [--company C --role R]
-                      check one job: exit 1 and print the matching row if it is known, else exit 0.
+                      check one job: exit 1 if its URL is in the tracker or data/seen.txt, else
+                      exit 0 (and name any row with the same company + role).
+  seen FILE           append the URLs in FILE (candidates JSONL) to data/seen.txt, so later dedupe
+                      runs drop them. Delete data/seen.txt to see every job again.
   add key=value ...   append one row. company, role and status are required; id (next number)
-                      and date_found (today) are filled in. Refuses a job that is already known.
+                      and date_found (today) are filled in. Refuses only a URL that is already
+                      in a row; a row with the same company + role is printed as a warning.
   set ID key=value ...
                       update fields of the row with that id, e.g. status=cv_ready folder=...
   show [ID]           one row, all fields. Without ID: a compact table of every row
                       (--status S and --company TEXT narrow it down).
 
 Columns and statuses are the ones in CLAUDE.md. Unknown fields and statuses are refused.
-Writes go through a temporary file, so an error never leaves a half-written tracker.
+Writes go through a temporary file, so an error never leaves a half-written tracker, and are
+refused while a row has more fields than the header (fix that row by hand first).
 """
 from __future__ import annotations
 
@@ -38,6 +41,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 TRACKER = ROOT / "data" / "applications.csv"
+SEEN = ROOT / "data" / "seen.txt"
 
 FIELDS = [
     "id", "date_found", "company", "role", "url", "source", "location_remote", "company_stage",
@@ -67,23 +71,40 @@ def name_key(company: str, role: str) -> str:
     return f"{c}|{r}" if c and r else ""
 
 
-def host(key: str) -> str:
-    return re.split(r"[/?]", key, maxsplit=1)[0]
+class Index:
+    """Tracker rows looked up by normalised URL and by company + role."""
+
+    def __init__(self, rows: list[dict]):
+        self.urls: dict[str, dict] = {}
+        self.names: dict[str, dict] = {}
+        for r in rows:
+            self.add(r)
+
+    def add(self, r: dict) -> None:
+        u, n = url_key(r.get("url", "")), name_key(r.get("company", ""), r.get("role", ""))
+        if u:
+            self.urls.setdefault(u, r)
+        if n:
+            self.names.setdefault(n, r)
+
+    def by_url(self, url: str) -> dict | None:
+        u = url_key(url)
+        return self.urls.get(u) if u else None
+
+    def by_name(self, company: str, role: str) -> dict | None:
+        n = name_key(company, role)
+        return self.names.get(n) if n else None
 
 
-def separate_postings(u: str, ru: str) -> bool:
-    return bool(u and ru) and host(u) == host(ru) != "news.ycombinator.com"
+def describe(r: dict) -> str:
+    notes = (r.get("notes") or "").strip()
+    return f"id {r.get('id')} {r.get('status')}" + (f": {notes}" if notes else "")
 
 
-def find(rows: list[dict], url: str = "", company: str = "", role: str = "") -> dict | None:
-    u, n = url_key(url), name_key(company, role)
-    for r in rows:
-        ru = url_key(r.get("url", ""))
-        if u and ru == u:
-            return r
-        if n and name_key(r.get("company", ""), r.get("role", "")) == n and not separate_postings(u, ru):
-            return r
-    return None
+def read_seen() -> set[str]:
+    if not SEEN.exists():
+        return set()
+    return {k for k in (url_key(l) for l in SEEN.read_text(encoding="utf-8").splitlines()) if k}
 
 
 # ---------------------------------------------------------------- storage
@@ -99,6 +120,10 @@ def read() -> tuple[list[str], list[dict]]:
 
 
 def write(header: list[str], rows: list[dict]) -> None:
+    for r in rows:
+        if r.get(None):  # csv.DictReader puts fields beyond the header under the key None
+            sys.exit(f"row id {r.get('id') or '?'} ({r.get('company')} | {r.get('role')}) has more fields "
+                     f"than the header; fix it in {TRACKER} by hand. Nothing was written.")
     fd, tmp = tempfile.mkstemp(dir=TRACKER.parent, prefix=".applications.", suffix=".csv")
     try:
         with os.fdopen(fd, "w", newline="", encoding="utf-8") as f:
@@ -132,20 +157,9 @@ def next_id(rows: list[dict]) -> str:
 
 
 # ---------------------------------------------------------------- commands
-def cmd_dedupe(a: argparse.Namespace) -> int:
-    _, rows = read()
-    if a.url or a.company or a.role:
-        if bool(a.company) != bool(a.role):
-            sys.exit("--company and --role go together")
-        hit = find(rows, a.url, a.company, a.role)
-        if hit:
-            print(f"known: id {hit.get('id')} [{hit.get('status')}] {hit.get('company')} | {hit.get('role')} | {hit.get('url')}")
-            return 1
-        print("new")
-        return 0
-    src = open(a.file, encoding="utf-8") if a.file and a.file != "-" else sys.stdin
-    seen: list[dict] = list(rows)
-    kept = dropped = bad = 0
+def read_jsonl(src) -> tuple[list[dict], int]:
+    """The JSON objects in src, and the number of bad lines (each reported on stderr)."""
+    jobs, bad = [], 0
     for n, line in enumerate(src, 1):
         if not line.strip():
             continue
@@ -157,14 +171,70 @@ def cmd_dedupe(a: argparse.Namespace) -> int:
             print(f"line {n}: skipped, not a JSON object ({e})", file=sys.stderr)
             bad += 1
             continue
-        if find(seen, job.get("url", ""), job.get("company", ""), job.get("role", "")):
-            dropped += 1
+        jobs.append(job)
+    return jobs, bad
+
+
+def cmd_dedupe(a: argparse.Namespace) -> int:
+    _, rows = read()
+    index, seen = Index(rows), read_seen()
+    if a.url or a.company or a.role:
+        if bool(a.company) != bool(a.role):
+            sys.exit("--company and --role go together")
+        hit = index.by_url(a.url)
+        if hit:
+            print(f"known: id {hit.get('id')} [{hit.get('status')}] {hit.get('company')} | {hit.get('role')} | {hit.get('url')}")
+            return 1
+        if url_key(a.url) in seen:
+            print(f"seen in an earlier search ({SEEN.name}), not in the tracker")
+            return 1
+        similar = index.by_name(a.company, a.role)
+        print("new" + (f"; same company + role as {describe(similar)} | {similar.get('url')}" if similar else ""))
+        return 0
+    src = open(a.file, encoding="utf-8") if a.file and a.file != "-" else sys.stdin
+    batch: set[str] = set()
+    jobs, bad = read_jsonl(src)
+    kept = known = in_seen = repeated = 0
+    for job in jobs:
+        u = url_key(job.get("url", ""))
+        if u and u in index.urls:
+            known += 1
             continue
-        seen.append({"url": job.get("url", ""), "company": job.get("company", ""), "role": job.get("role", "")})
+        if u in seen:
+            in_seen += 1
+            continue
+        if u in batch:
+            repeated += 1
+            continue
+        if u:
+            batch.add(u)
+        similar = index.by_name(job.get("company", ""), job.get("role", ""))
+        if similar:
+            job["known"] = describe(similar)
         sys.stdout.write(json.dumps(job, ensure_ascii=False) + "\n")
         kept += 1
-    print(f"{kept} new, {dropped} already in the tracker or repeated" + (f", {bad} bad line(s)" if bad else ""),
-          file=sys.stderr)
+    print(f"{kept} new, {known} already in the tracker, {in_seen} seen before, {repeated} repeated"
+          + (f", {bad} bad line(s)" if bad else ""), file=sys.stderr)
+    return 1 if bad else 0
+
+
+def cmd_seen(a: argparse.Namespace) -> int:
+    if not TRACKER.parent.is_dir():
+        sys.exit(f"No data/ folder at {TRACKER.parent}. Run scripts/init_data.sh first (see README).")
+    have = read_seen()
+    new: list[str] = []
+    with open(a.file, encoding="utf-8") as src:
+        jobs, bad = read_jsonl(src)
+    for job in jobs:
+        url = str(job.get("url") or "").strip()
+        k = url_key(url)
+        if k and k not in have:
+            have.add(k)
+            new.append(url)
+    if new:
+        with SEEN.open("a", encoding="utf-8") as f:
+            f.write("".join(u + "\n" for u in new))
+    print(f"{len(new)} URL(s) added to {SEEN}", file=sys.stderr)
     return 1 if bad else 0
 
 
@@ -174,18 +244,23 @@ def cmd_add(a: argparse.Namespace) -> int:
     for k in ("company", "role", "status"):
         if not row.get(k, "").strip():
             sys.exit(f"{k}= is required")
-    hit = find(rows, row.get("url", ""), row["company"], row["role"])
+    index = Index(rows)
+    hit = index.by_url(row.get("url", ""))
     if hit:
         print(f"already in the tracker: id {hit.get('id')} [{hit.get('status')}] {hit.get('company')} | {hit.get('role')}",
               file=sys.stderr)
         return 1
-    row.setdefault("id", next_id(rows))
+    similar = index.by_name(row["company"], row["role"])
+    if not row.get("id", "").strip():
+        row["id"] = next_id(rows)
     if any(r.get("id") == row["id"] for r in rows):
         sys.exit(f"id {row['id']} is already used")
     row.setdefault("date_found", date.today().isoformat())
     rows.append(row)
     write(header, rows)
     print(f"added id {row['id']}: {row['company']} | {row['role']} [{row['status']}]")
+    if similar:
+        print(f"warning: same company + role as {describe(similar)} | {similar.get('url')}", file=sys.stderr)
     return 0
 
 
@@ -233,6 +308,9 @@ def main(argv: list[str]) -> int:
     p.add_argument("--company", default="")
     p.add_argument("--role", default="")
     p.set_defaults(func=cmd_dedupe)
+    p = sub.add_parser("seen", help="append a candidates file's URLs to data/seen.txt")
+    p.add_argument("file", help="candidates JSONL")
+    p.set_defaults(func=cmd_seen)
     p = sub.add_parser("add", help="append one row: company=... role=... status=... [key=value ...]")
     p.add_argument("pairs", nargs="+", metavar="key=value")
     p.set_defaults(func=cmd_add)

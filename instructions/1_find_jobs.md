@@ -19,16 +19,16 @@ Goal: a short list of **remote** roles that fit `data/profile/profile.md`, score
      company's open jobs with `scripts/ats_jobs.py` (below) instead of browsing its board.
 2. **Hacker News "Ask HN: Who is hiring?"**: latest monthly thread, with the script (one call
    instead of reading hundreds of comments): `python3 scripts/hn_jobs.py`
-   It prints every post (link, date, first line, the start of the text, links in the post).
+   It prints every post in full (link, date, text, links in the post).
 3. **Target companies** from the profile: if a company's jobs are on Greenhouse, Lever, Ashby or
    Workable, list them with the script; check the other careers pages directly:
-   `python3 scripts/ats_jobs.py greenhouse:acme ashby:example-labs https://jobs.lever.co/example-co --max-age 30`
+   `python3 scripts/ats_jobs.py greenhouse:acme ashby:example-labs https://jobs.lever.co/example-co`
    (a board is `ats:slug` or the board's URL. It prints every open job with the board's own
-   location and remote fields; `--max-age` only drops jobs with a publish date older than that.
-   A board that fails is reported and the others still print.)
+   location, remote field and publish date. A board that fails is reported and the others
+   still print.)
 
    **The scripts fetch; you judge.** `hn_jobs.py` and `ats_jobs.py` do not filter by title,
-   remoteness or region. Their output is a candidate list: read it and judge each job against
+   age, remoteness or region. Their output is a candidate list: read it and judge each job against
    the profile (title fit, remote and region rules, hard filters) as you would a job board
    page, then open the posting itself for the ones that may fit (see "Reading postings").
 4. **LinkedIn**: never accessed directly. Alerts come via Gmail (source 0). If the user pastes a
@@ -56,16 +56,16 @@ postings as text and ask only for what you need:
 
 ## Procedure
 1. Don't read `data/applications.csv` in full. Append the scripts' output (sources 2 and 3) to
-   `data/shortlists/YYYY-MM-DD_candidates.jsonl` (`>>`) and drop the jobs already in the
-   tracker (same URL, or same company + role unless both URLs are on the same host, e.g. one
-   board's postings of one title for different locations; HN posts always match on company +
-   role):
+   `data/shortlists/YYYY-MM-DD_candidates.jsonl` (`>>`) and drop the jobs seen before:
    `python3 scripts/tracker.py dedupe data/shortlists/YYYY-MM-DD_candidates.jsonl`
-   prints only the new ones. HN lines carry no company or role, so they are checked by URL
-   only; `tracker.py add` (below) still refuses a monthly HN repost by company + role. For a
-   job found by hand,
+   It drops only a job whose URL is already in the tracker or in `data/seen.txt` (the URLs of
+   earlier runs' candidates, step 8). A job with the same company + role as a tracker row but a
+   different URL (another location's posting, a monthly HN repost) is kept with a `"known"`
+   note naming that row, e.g. `"known": "id 12 skipped: US only"`: judge whether it is the same
+   job or one worth a new row. For a job found by hand,
    `python3 scripts/tracker.py dedupe --url <url> --company "<Company>" --role "<Role>"`
-   (exit 1 and the matching row if it is already known).
+   (exit 1 if its URL is already known; exit 0 otherwise, naming any row with the same
+   company + role).
 2. Collect 20–40 new candidate postings. For each, read the posting itself (not just the board
    snippet or the script's line; see "Reading postings") and extract: company, role, URL, location/remote rules, posting date,
    must-have requirements, nice-to-haves, salary (if given), apply channel (email / ATS / form).
@@ -94,8 +94,13 @@ postings as text and ask only for what you need:
    `data/applications.csv` with status `shortlisted` (others with status `skipped`, a one-line
    reason in `notes`, so they're not re-found), one call per job:
    `python3 scripts/tracker.py add company="<Company>" role="<Role>" url=<url> source=<source> location_remote="<rules>" company_stage="<stage>" fit_score=<n> status=shortlisted notes="<one line>"`
-   (it fills `id` and `date_found`, and refuses a job that is already in the tracker).
+   (it fills `id` and `date_found`, and refuses only a URL that is already in the tracker; if
+   it warns about a row with the same company + role, check that it is not the same job).
    For every LinkedIn alert job added here
    (shortlisted or skipped), set its inbox row to `promoted`:
    `python3 scripts/linkedin_alerts.py set <job_id> status=promoted`.
-8. Report: the top 5 with score, one-line reason, and link.
+8. Last, after the shortlist is written, remember this run's candidates so the next run drops
+   the ones you passed over:
+   `python3 scripts/tracker.py seen data/shortlists/YYYY-MM-DD_candidates.jsonl`
+   (appends their URLs to `data/seen.txt`; delete that file to see every job again).
+9. Report: the top 5 with score, one-line reason, and link.

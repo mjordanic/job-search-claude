@@ -2,17 +2,16 @@
 """Every job post in the latest Hacker News "Ask HN: Who is hiring?" thread, as compact JSONL.
 
 Usage
-  scripts/hn_jobs.py [--chars N]
+  scripts/hn_jobs.py
 
-  --chars N       length of the text excerpt per post (default 600)
   --from-file F   read a saved thread (the HN Algolia items JSON) instead of the network (tests)
 
 This is a fetcher, not a filter: it prints every top-level post that has text and does not
 judge titles, remoteness or region. Claude reads the list and decides what fits the profile.
-Each output line: {"url", "posted", "header", "text", "links", "source": "hn"}. "url" is the
-post on news.ycombinator.com; "header" is the post's first line (by the thread's convention
-"Company | Role | Location | REMOTE ..."); "text" is the start of the post, cut at --chars;
-"links" are the links inside the post (careers pages, application forms).
+Each output line: {"url", "posted", "text", "links", "source": "hn"}. "url" is the post on
+news.ycombinator.com; "text" is the whole post as plain text (by the thread's convention its
+first line is "Company | Role | Location | REMOTE ..."); "links" are the links inside the post
+(careers pages, application forms), in full where HN shortens the link text.
 Uses the public HN Algolia API (hn.algolia.com); one request for the thread search and one for
 all of its posts.
 """
@@ -38,14 +37,12 @@ def latest_thread() -> str:
     raise ValueError("no 'Ask HN: Who is hiring?' thread found")
 
 
-def post(c: dict, chars: int) -> dict:
+def post(c: dict) -> dict:
     html = c.get("text") or ""
-    text = html_to_text(html)
     return {
         "url": f"https://news.ycombinator.com/item?id={c.get('id')}",
         "posted": (c.get("created_at") or "")[:10],
-        "header": text.split("\n", 1)[0].strip()[:200],
-        "text": text[:chars] + ("…" if len(text) > chars else ""),
+        "text": html_to_text(html),
         "links": links_in(html),
         "source": "hn",
     }
@@ -53,7 +50,6 @@ def post(c: dict, chars: int) -> dict:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--chars", type=int, default=600)
     parser.add_argument("--from-file", default="", metavar="FILE")
     a = parser.parse_args(argv)
     try:
@@ -64,7 +60,7 @@ def main(argv: list[str]) -> int:
     except (ValueError, OSError, URLError) as e:
         print(f"FAILED: {e}", file=sys.stderr)
         return 1
-    posts = [post(c, a.chars) for c in thread.get("children", []) if c.get("text")]
+    posts = [post(c) for c in thread.get("children", []) if c.get("text")]
     for p in posts:
         sys.stdout.write(json.dumps(p, ensure_ascii=False) + "\n")
     print(f"{thread.get('title', 'thread')} ({thread.get('id')}): {len(posts)} posts", file=sys.stderr)

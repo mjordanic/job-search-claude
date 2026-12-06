@@ -2,7 +2,7 @@
 """Every open job on companies' public ATS job boards, as compact JSONL (one job per line).
 
 Usage
-  scripts/ats_jobs.py BOARD [BOARD ...] [--max-age DAYS]
+  scripts/ats_jobs.py BOARD [BOARD ...]
 
 BOARD is ATS:slug, or the board's URL:
   greenhouse:acme   https://job-boards.greenhouse.io/acme  (or boards.greenhouse.io/acme)
@@ -11,11 +11,10 @@ BOARD is ATS:slug, or the board's URL:
   workable:acme     https://apply.workable.com/acme
 
 Options
-  --max-age DAYS  drop jobs published more than DAYS ago (jobs without a valid date are kept)
   --from-dir DIR  read saved feeds DIR/<ats>_<slug>.json instead of the network (tests)
 
-This is a fetcher, not a filter: it does not judge titles, remoteness or region. Claude reads
-the list and decides what fits the profile.
+This is a fetcher, not a filter: it prints every open job and does not judge titles, age,
+remoteness or region. Claude reads the list and decides what fits the profile.
 Each output line: {"company", "role", "location", "remote", "posted", "url", "salary", "source"}.
 "location" and "remote" are exactly what the board reports ("remote" is the board's
 workplace field, e.g. "remote", "hybrid", "onsite"; "" when the board has none, as on
@@ -29,7 +28,7 @@ import argparse
 import json
 import re
 import sys
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 
@@ -142,22 +141,12 @@ def load(ats: str, slug: str, from_dir: str):
     return fetch_json(FEEDS[ats].format(slug=slug))
 
 
-def keep(j: dict, a: argparse.Namespace, today: date) -> bool:
-    if a.max_age is None or not j["posted"]:
-        return True
-    try:
-        return (today - date.fromisoformat(j["posted"])).days <= a.max_age
-    except ValueError:
-        return True
-
-
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("boards", nargs="+", metavar="BOARD")
-    parser.add_argument("--max-age", type=int, default=None, metavar="DAYS")
     parser.add_argument("--from-dir", default="", metavar="DIR", help="read saved feeds instead of the network")
     a = parser.parse_args(argv)
-    today, failed = date.today(), 0
+    failed = 0
     for arg in a.boards:
         try:
             ats, slug = parse_board(arg)
@@ -166,10 +155,9 @@ def main(argv: list[str]) -> int:
             print(f"{arg}: FAILED ({e})", file=sys.stderr)
             failed += 1
             continue
-        kept = [j for j in jobs if keep(j, a, today)]
-        for j in kept:
+        for j in jobs:
             sys.stdout.write(json.dumps(j, ensure_ascii=False) + "\n")
-        print(f"{ats}:{slug}: {len(jobs)} open, {len(kept)} kept", file=sys.stderr)
+        print(f"{ats}:{slug}: {len(jobs)} open", file=sys.stderr)
     return 1 if failed else 0
 
 
