@@ -5,8 +5,9 @@ Goal: a short list of jobs that fit the profile (`data/profile/profile.md`), sco
 ## Sources
 Read `data/profile/sources.md`: it lists where this user's jobs are and how to read each
 source. Work through every row. Always:
-- **Alert emails** (every `alert email:` row): run `instructions/1b_alert_emails.md` first.
-  It only finds each alert job on the employer's site. Its `resolved` jobs
+- **Alert emails** (every `alert email:` row): `instructions/1b_alert_emails.md` runs first, in
+  its own session; this step does not read the emails. If 1b has not run today, say so in
+  the report and go on with what `data/alerts/` holds. 1b only finds each alert job on the employer's site. Its `resolved` jobs
   (`python3 scripts/alert_emails.py show resolved`) join the candidate list below, with
   `source=<inbox source>-alert` (e.g. `linkedin-alert`), `url=<external_url>` and the board
   link, if any, in `notes`. This step scores, shortlists and records them like every other
@@ -45,13 +46,24 @@ Listed in `data/profile/profile.md` ("Target companies"); check each careers pag
 
 ## Reading postings (keep each read small)
 Every page you read stays in the conversation and is re-sent on every later turn, so read
-postings as text and ask only for what you need:
+postings as text, ask only for what you need, and open a posting only when its list line
+says it may fit (procedure step 2):
 - **WebFetch first**, with a precise question instead of "summarise this page", e.g.
   "Return: company, role title, location / remote rules (quote the sentence), posting date,
   must-haves, nice-to-haves, salary, how to apply (email address, ATS link or form), and
   quote any sentence about citizenship, clearance, export control or contractors."
-- **Browser only when WebFetch gets no ad text** (JavaScript-only pages): read it with
+- **Ashby** job pages (`jobs.ashbyhq.com`) need JavaScript, so WebFetch gets no ad text. Use
+  the board's public JSON instead: `scripts/ats_jobs.py ashby:<slug>` lists its jobs, and
+  WebFetch on `https://api.ashbyhq.com/posting-api/job-board/<slug>` with a question about one
+  job (by title or URL) returns that job's `descriptionPlain`.
+- **Browser only when WebFetch gets no ad text** (other JavaScript-only pages): read it with
   `get_page_text`, never with screenshots.
+
+## Posting age
+A judgment, not a fixed cut-off. A job still listed on the employer's own careers page or ATS
+board is open, whatever its date. On boards that copy postings from elsewhere, and on Hacker
+News, skip a posting older than about 30 days (or the number in the profile's "Pipeline
+settings", if it gives one) unless the employer still lists the job.
 
 ## Procedure
 1. Don't read `data/applications.csv` in full. Append the scripts' output (`ats_jobs.py`, `hn_jobs.py`) to
@@ -63,20 +75,27 @@ postings as text and ask only for what you need:
    naming that row, e.g. `"known": "id 12 skipped: US only"`: judge whether it is the same job
    or one worth a new row. HN lines carry no company or role, so they never get that note: for
    each HN post you consider, and for a job found by hand, run
-   `python3 scripts/tracker.py dedupe --url <url> --company "<Company>" --role "<Role>"`
+   `python3 scripts/tracker.py dedupe --url "<url>" --company "<Company>" --role "<Role>"`
    with company and role taken from the post's first line (exit 1 if its URL is already known;
    exit 0 otherwise, naming any row with the same company + role). That is how a monthly HN
    repost (new item id) is recognised.
-2. Collect 20–40 new candidate postings. For each, read the posting itself (not just the board
-   snippet or the script's line; see "Reading postings") and extract: company, role, URL, location/remote rules, posting date,
-   must-have requirements, nice-to-haves, salary (if given), apply channel (email / ATS / form).
-3. Drop: duplicates, postings older than ~30 days, anything hitting a **hard filter**.
+2. **Judge on the list line first.** Collect 20–40 new candidate postings and judge each from
+   its line in the script output, board list or alert inbox (title, company, location / work
+   mode, date): drop it there when the title is off-profile, the location or work mode hits a
+   hard filter, or it is too old (see "Posting age"). Open the posting itself (see "Reading
+   postings") only for the ones that may fit, and extract: company, role, URL, location/remote
+   rules, posting date, must-have requirements, nice-to-haves, salary (if given), apply channel
+   (email / ATS / form). When the line leaves it open, open the posting: never drop a job on a
+   guess.
+3. Drop: duplicates, postings too old (see "Posting age"), anything hitting a **hard filter**.
    When remote eligibility is unclear (e.g. "Remote" with no region), keep it, but mark it `remote: unclear`.
    Remote limited to the US or to one European country, if the profile allows it: keep it and mark it
    `remote: <country> only (B2B)`, unless it hits a legal-reason hard filter (citizenship,
    clearance, export control, "no contractors / W-2 only", etc.). Score it like any other remote role.
-4. Quick company check (1–2 searches): stage / funding, size, domain, anything alarming (layoffs, shutdown).
-5. Score each with the rubric in `data/profile/profile.md`. Be honest; a 60 is fine.
+4. Score each with the rubric in `data/profile/profile.md`. Be honest; a 60 is fine.
+5. Quick company check (1–2 searches), only for jobs at or above the shortlist threshold: stage /
+   funding, size, domain, anything alarming (layoffs, shutdown). Adjust the score if it changes
+   the picture. Step 2 researches the company in full anyway.
 6. Write `data/shortlists/YYYY-MM-DD.md`:
 
 ```markdown
@@ -94,7 +113,7 @@ postings as text and ask only for what you need:
 7. Append rows scoring at least the **shortlist threshold** in `data/profile/profile.md` to
    `data/applications.csv` with status `shortlisted` (others with status `skipped`, a one-line
    reason in `notes`, so they're not re-found), one call per job:
-   `python3 scripts/tracker.py add company="<Company>" role="<Role>" url=<url> source=<source> location_remote="<rules>" company_stage="<stage>" fit_score=<n> status=shortlisted notes="<one line>"`
+   `python3 scripts/tracker.py add company="<Company>" role="<Role>" url="<url>" source=<source> location_remote="<rules>" company_stage="<stage>" fit_score=<n> status=shortlisted notes="<one line>"`
    (it fills `id` and `date_found`, and refuses only a URL that is already in the tracker; if
    it warns about a row with the same company + role, check that it is not the same job).
    For every alert-email job added here

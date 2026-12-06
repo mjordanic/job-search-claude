@@ -83,6 +83,9 @@ URL, so step 1 lists them with `scripts/ats_jobs.py`.
   Claude says so in every report (drafts are created in, and you send them from, the connected account).
 - **Browser for web forms: TODO** (e.g. "Chrome profile 'Job search' with the Claude in Chrome
   extension"). Claude only uses this browser for forms.
+- **Posting age (optional):** how old a posting on a board that copies jobs, or on Hacker
+  News, may be before step 1 skips it (default: about 30 days; a job the employer still lists
+  is never skipped for its age).
 - **Application format (optional):** page limit and paper size for the CV (default: 2 pages
   A4), and the languages you apply in (default: English; e.g. "German ads in German").
 - **Tailoring rules (optional): TODO**, e.g. which title variants are allowed for your own

@@ -1,8 +1,10 @@
 # Step 1b: job-alert emails → jobs found on the employer's site
 
-Runs before step 1. This step only finds each alert job on the employer's own careers page or
-applicant-tracking board (ATS); step 1 scores, shortlists and records the `resolved` ones
-(section 4).
+Runs before step 1, in its own session: start a new session (or `/clear`) after this step,
+before step 1. Every turn re-reads the whole conversation, so email text left here is paid for
+again on every step-1 turn; step 1 reads only what this step leaves in `data/alerts/`. This
+step only finds each alert job on the employer's own careers page or applicant-tracking board
+(ATS); step 1 scores, shortlists and records the `resolved` ones (section 4).
 
 Large boards (LinkedIn, Indeed, StepStone, Glassdoor, Wellfound, ...) refuse automated
 reading, but they all send saved-search alert emails. We read **only the email**, then find
@@ -33,9 +35,18 @@ If the user says they opened alerts in the connected Gmail account themselves (s
 but were never processed), run once with `newer_than:7d` instead of `is:unread`.
 
 ## 2. Ingest each new email
-Read the message with `get_message` (plain text). The body is long because of tracking links,
-so don't copy it out. Write one compact line per job to
-`data/alerts/incoming/<message_id>.jsonl`:
+**Read each email in a subagent, not in this conversation.** An alert body is 85–90% tracking
+links (4–15k tokens per email), and whatever this conversation reads it re-reads on every later
+turn. Give each email (or a few at once) to a subagent on a cheap model (in Claude Code, the
+Task/Agent tool with e.g. Haiku) with this job: read message `<message_id>` with `get_message`
+(plain text), write one compact line per job to `data/alerts/incoming/<message_id>.jsonl` as
+below, following this section and the sender's notes in section 6, and reply with only the
+number of jobs written and any line it was unsure of. The subagent never opens a link from the
+email. Then check the file's count against the email's subject or the subagent's reply. Where
+subagents are not available (e.g. Claude Desktop), read the email yourself, write the lines,
+and do not quote the body in your replies.
+
+Each line, in `data/alerts/incoming/<message_id>.jsonl`:
 ```json
 {"job_id": "1234567890", "title": "Senior Data Scientist", "company": "Acme", "location": "Austin, TX (Remote)", "easy_apply": false, "query": "data scientist"}
 ```
@@ -66,6 +77,9 @@ for every job that clearly does not fit:
 `python3 scripts/alert_emails.py set <job_id> status=filtered notes="<reason>"`
 (`<job_id>` as `pending` prints it, e.g. `wellfound:acme-ml-engineer`).
 When the location line is not enough to decide, leave the job `new`; section 3 checks the real ad.
+That includes a job from an alert for remote jobs whose location line shows only a city or
+country (e.g. "London"): the board often shows the company's office there, not a work-mode
+rule, so leave it `new` and let the ad decide.
 
 Check the ingested list against the email once per run (count of jobs, companies).
 
@@ -93,14 +107,15 @@ Never archive, label-move or delete alert emails (leave the mailbox as it is).
    posting only if the title, the location/remote rules and the posting date (recent) agree.
    If two or more candidates remain, keep them all in `notes` and set `status=ambiguous`;
    the user decides.
-3. Read the real ad (WebFetch on the company/ATS page) and check the **hard filters** in
+3. Read the real ad (WebFetch on the company/ATS page; for Ashby see
+   `instructions/1_find_jobs.md`, "Reading postings") and check the **hard filters** in
    `data/profile/profile.md` there: security clearance, citizenship / "US person", export control,
    government/defense work, "W-2 only / no contractors", on-site days, seniority. A plain
    "Remote US" or "must be based in <country>" is fine (B2B route); note it as
    `remote: <country> only (B2B)`.
 4. Record the result:
    ```
-   python3 scripts/alert_emails.py set <job_id> external_url=<url> apply_channel=<ashby|greenhouse|lever|workable|company-site|email> status=resolved notes="<one line>"
+   python3 scripts/alert_emails.py set <job_id> external_url="<url>" apply_channel=<ashby|greenhouse|lever|workable|company-site|email> status=resolved notes="<one line>"
    python3 scripts/alert_emails.py set <job_id> status=filtered notes="<which hard filter, per the real ad>"
    python3 scripts/alert_emails.py set <job_id> status=board_only notes="not found off <board>"
    ```

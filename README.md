@@ -53,7 +53,8 @@ The rules Claude follows are in `CLAUDE.md`. The most important ones:
    packs that need extra attachments (certificates: add them to the draft yourself); jobs that
    are not posted online.
 7. **Email:** Gmail only.
-8. **Cost:** figures per step will be added here once they have been measured.
+8. **Cost:** figures per step will be added here once they have been measured. To keep it
+   low, run one step per session and pick the model per step ([Daily use](#daily-use)).
 
 ## Repository layout
 
@@ -191,12 +192,29 @@ Open Claude Code in this folder (or a Claude Desktop chat with the folder connec
 
 | You say | Claude does |
 |---|---|
-| "Run a job search." | Steps 1b + 1 → `data/shortlists/<today>.md` + rows in `data/applications.csv` |
+| "Read my job alerts." | Step 1b → alert jobs found on employers' sites, in `data/alerts/` |
+| "Run a job search." | Step 1 → `data/shortlists/<today>.md` + rows in `data/applications.csv` |
 | "Prepare applications for #1, #3 and #4." | Step 2 for each → `data/applications/<date>_<Company>_<Role>/` |
 | "Prepare an application for <job URL>." | Same, for a job you found yourself |
 | "Make the Gmail drafts." | Step 3 → drafts with PDFs attached, status `drafted`; you fix each draft's links in Gmail and press Send |
 | "Fill in the form for Acme." | Step 4 → fills the form, **stops before Submit** |
 | "I applied to Acme." / "sent Acme" | After you pressed Send or Submit yourself: marks it `sent`, follow-up in 7 days |
+
+**One step per session.** Start a new session (or type `/clear`) before each step, and run
+1b before 1. Claude re-reads the whole conversation on every turn, so the alert emails read in
+step 1b would otherwise be paid for again on every turn of step 1 (in one measured run that
+was most of step 1's cost). Everything a later step needs is in files (`data/alerts/`, the
+shortlist, the tracker, the application folder), so nothing is lost.
+
+**A model per step.** Guidance, not configuration: in Claude Code you switch with `/model`
+(in Claude Desktop, with the model menu) before the step.
+
+| Step | Model |
+|---|---|
+| 1b (read alert emails) | the cheapest (e.g. Haiku); 1b already reads each email with a cheap-model subagent where it can |
+| 1 (judge lists, read ads, score) | the mid-tier one (e.g. Sonnet) |
+| 2 (tailor CV and letter) | the strongest (e.g. Opus): the writing and the "never invent" check matter most here |
+| 3 (Gmail drafts) and 4 (forms) | the mid-tier one |
 
 Track everything in `data/applications.csv`. Commit your progress in `data/`:
 ```bash
@@ -204,11 +222,12 @@ cd data && git add -A && git commit -m "applications $(date +%F)" && git push
 ```
 
 ### Scheduled runs
-In Claude Desktop: *"Create a scheduled task, weekdays at 08:40, using my job-search folder:
-follow CLAUDE.md, run steps 1b and 1, then step 2 for the top 3 jobs at or above the
-auto-prepare threshold in my profile, then
-step 3 (drafts only), and notify me with a summary."* Your computer must be on. Scheduled
-runs never send or submit anything.
+In Claude Desktop, create two scheduled tasks, so step 1b and the rest each get their own
+session: *"Create a scheduled task, weekdays at 08:30, using my job-search folder: follow
+CLAUDE.md and run step 1b."* and *"Create a scheduled task, weekdays at 08:50, using my
+job-search folder: follow CLAUDE.md, run step 1, then step 2 for the top 3 jobs at or above
+the auto-prepare threshold in my profile, then step 3 (drafts only), and notify me with a
+summary."* Your computer must be on. Scheduled runs never send or submit anything.
 
 ## Updating the pipeline
 ```bash
