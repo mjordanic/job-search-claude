@@ -120,9 +120,11 @@ model, a few jobs each, that return for each job the URL found (or none, or the 
 candidates) and the ad's location rules, apply channel and any sentence about the hard filters
 below, quoted. Give each helper these reading rules too: an Ashby ad is read from
 `https://api.ashbyhq.com/posting-api/job-board/<slug>` (WebFetch, asking about the one job), as
-the ad page itself needs JavaScript; and `python3 scripts/ats_jobs.py <ats>:<slug>` (e.g.
-`ashby:acme`, `greenhouse:acme`) lists a found board's open jobs, which settles a match faster
-than searching (or run it yourself for a slug a helper found). This session decides and
+the ad page itself needs JavaScript (if that reply has no text for the job, the helper says so
+and this session reads the page in the browser, as `instructions/1_find_jobs.md` describes); and
+`python3 scripts/ats_jobs.py <ats>:<slug>` (e.g. `ashby:acme`, `greenhouse:acme`) lists a
+found board's open jobs, which settles a match faster than searching (or run it yourself for
+a slug a helper found). This session decides and
 records (step 4). Without subagents, do it yourself. For each job:
 1. Web search, in this order, stopping when found:
    - `"<Company>" "<Title>" careers`
