@@ -18,7 +18,7 @@ fi
 TMP="$(mktemp -d "$ROOT/.init_data.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 cp -R "$ROOT/data-template/." "$TMP/"
-mkdir -p "$TMP/applications" "$TMP/linkedin/incoming"
+mkdir -p "$TMP/applications" "$TMP/alerts/incoming"
 git -C "$TMP" init -q
 git -C "$TMP" symbolic-ref HEAD refs/heads/main   # same as `git init -b main`, on any git version
 git -C "$TMP" add -A

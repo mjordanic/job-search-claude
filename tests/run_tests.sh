@@ -144,36 +144,81 @@ check "check_links: PDF older than its .tex is an error" exits 2 "$CL" "$WORK/pd
 check "check_links: PDF and its .tex in a folder report a link once" \
   test "$("$CL" "$WORK/pdfs/wrapped.pdf" "$WORK/pdfs/wrapped.tex" 2>&1 | grep -c 'google.com/url')" = 1
 
-# ------------------------------------------------------------------ linkedin_alerts.py
-LA="$S/scripts/linkedin_alerts.py"
+# ------------------------------------------------------------------ alert_emails.py
+AE="$S/scripts/alert_emails.py"
+INB="$S/data/alerts/inbox.csv"
 : > "$WORK/empty.jsonl"
-check "linkedin: email with no jobs is recorded, exit 0 (E9)" "$LA" ingest "$WORK/empty.jsonl" --message-id msg-empty
-check "linkedin: that email now reports seen (E9)" "$LA" seen msg-empty
-check "linkedin: no jobs and no message id is an error" fails "$LA" ingest "$WORK/empty.jsonl"
+check "alerts: email with no jobs is recorded, exit 0 (E9)" "$AE" ingest "$WORK/empty.jsonl" --source linkedin --message-id msg-empty
+check "alerts: that email now reports seen (E9)" "$AE" seen msg-empty
+check "alerts: no jobs and no message id is an error" fails "$AE" ingest "$WORK/empty.jsonl" --source linkedin
+check "alerts: ingest needs --source" fails "$AE" ingest "$WORK/empty.jsonl" --message-id msg-nosource
 
 J="$WORK/msg-1.jsonl"
 cat > "$J" <<'EOF'
-{"job_id": "1234567890", "title": "ML Engineer", "company": "Acme", "location": "Germany (Remote)", "easy_apply": false, "actively_recruiting": true}
-{"title": "No id here", "company": "Broken", "location": "Remote"}
+{"job_id": "1234567890", "title": "ML Engineer", "company": "Acme", "location": "Germany (Remote)", "easy_apply": false}
+{"title": "No id here", "company": "", "location": "Remote"}
 not json
 {"job_id": "1234567891", "title": "Data Scientist", "company": "Example Co", "location": "Springfield (On-site)"}
 EOF
-check "linkedin: bad JSONL lines give exit 1 (E9)" exits 1 "$LA" ingest "$J" --message-id msg-1 --query "ml engineer"
-check "linkedin: valid lines saved despite bad ones (E9)" prints "Acme" "$LA" show
-check "linkedin: --query stored" grep -q "ml engineer" "$S/data/linkedin/inbox.csv"
-check "linkedin: message not recorded while lines are bad (E9)" fails "$LA" seen msg-1
-grep -v -e Broken -e 'not json' "$J" > "$J.fixed" && mv "$J.fixed" "$J"
-check "linkedin: rerun after fixing succeeds" "$LA" ingest "$J" --message-id msg-1
-check "linkedin: rerun does not duplicate jobs" test "$(grep -c '^1234567890,' "$S/data/linkedin/inbox.csv")" -eq 1
-check "linkedin: message recorded after the fix" "$LA" seen msg-1
-check "linkedin: ingest does not judge location (Claude sets filtered)" prints "Example Co" "$LA" show new
-check "linkedin: set accepts filtered with a reason" "$LA" set 1234567891 status=filtered notes="on-site, not in a target city"
-check "linkedin: filtered row shown" prints "Example Co" "$LA" show filtered
-check "linkedin: set rejects unknown status (E9)" fails "$LA" set 1234567890 status=resolvd
-check "linkedin: set rejects unknown field" fails "$LA" set 1234567890 colour=red
-check "linkedin: set accepts a valid status" "$LA" set 1234567890 status=resolved external_url=https://jobs.example.org/1
-check "linkedin: resolved row shown" prints "jobs.example.org/1" "$LA" show resolved
-check "linkedin: unpaired --message-id is an error, not ignored (E9)" fails "$LA" ingest "$J" --message-id
+check "alerts: bad JSONL lines give exit 1 (E9)" exits 1 "$AE" ingest "$J" --source linkedin --message-id msg-1 --query "ml engineer"
+check "alerts: valid lines saved despite bad ones (E9)" prints "Acme" "$AE" show
+check "alerts: --query stored" grep -q "ml engineer" "$INB"
+check "alerts: message not recorded while lines are bad (E9)" fails "$AE" seen msg-1
+grep -v -e 'No id here' -e 'not json' "$J" > "$J.fixed" && mv "$J.fixed" "$J"
+check "alerts: rerun after fixing succeeds" "$AE" ingest "$J" --source linkedin --message-id msg-1
+check "alerts: rerun does not duplicate jobs" test "$(grep -c '^linkedin:1234567890,' "$INB")" -eq 1
+check "alerts: message recorded after the fix" "$AE" seen msg-1
+check "alerts: LinkedIn id gives a clean board link" grep -qF "https://www.linkedin.com/jobs/view/1234567890/" "$INB"
+check "alerts: ingest does not judge location (Claude sets filtered)" prints "Example Co" "$AE" show new
+check "alerts: set accepts filtered with a reason" "$AE" set linkedin:1234567891 status=filtered notes="on-site, not in a target city"
+check "alerts: filtered row shown" prints "Example Co" "$AE" show filtered
+check "alerts: set rejects unknown status (E9)" fails "$AE" set linkedin:1234567890 status=resolvd
+check "alerts: set rejects unknown field" fails "$AE" set linkedin:1234567890 colour=red
+check "alerts: set cannot change the source" fails "$AE" set linkedin:1234567890 source=wellfound
+check "alerts: set accepts a valid status" "$AE" set linkedin:1234567890 status=resolved external_url=https://jobs.example.org/1
+check "alerts: resolved row shown" prints "jobs.example.org/1" "$AE" show resolved
+check "alerts: unpaired --message-id is an error, not ignored (E9)" fails "$AE" ingest "$J" --source linkedin --message-id
+
+# a board whose email shows no job ids (e.g. Wellfound): key from company + title
+W="$WORK/msg-2.jsonl"
+cat > "$W" <<'EOF'
+{"title": "Founding AI Engineer", "company": "Example Labs", "location": "Remote", "query": "machine learning"}
+{"title": "Founding AI Engineer", "company": "Example Labs", "location": "Remote", "query": "data science"}
+{"title": "Data Analyst", "company": "Gamma Co", "location": "Berlin"}
+{"job_id": "has space", "title": "X", "company": "Y"}
+EOF
+check "alerts: job_id with a space is a bad line" exits 1 "$AE" ingest "$W" --source Wellfound --message-id msg-2
+grep -v 'has space' "$W" > "$W.fixed" && mv "$W.fixed" "$W"
+check "alerts: no job_id needed when company + title are there" "$AE" ingest "$W" --source Wellfound --message-id msg-2
+check "alerts: source name normalised, key from company + title" grep -q '^wellfound:example-labs-founding-ai-engineer,wellfound,' "$INB"
+check "alerts: same job twice in one email stored once" test "$(grep -c '^wellfound:example-labs-founding-ai-engineer,' "$INB")" -eq 1
+check "alerts: per-line query stored" grep -q "machine learning" "$INB"
+check "alerts: no board link without a board id (never one from the email)" \
+  test "$(grep '^wellfound:gamma-co-data-analyst,' "$INB" | cut -d, -f10)" = ""
+check "alerts: board_only status accepted" "$AE" set wellfound:gamma-co-data-analyst status=board_only
+check "alerts: pending lists the source key" prints "wellfound:example-labs-founding-ai-engineer" "$AE" pending
+
+# company + title already in applications.csv: flagged for Claude, never skipped by the script
+printf '%s\n' 'id,date_found,company,role,url,source,location_remote,company_stage,fit_score,status,folder,apply_channel,contact,date_drafted,date_sent,next_action,notes' \
+  '7,2026-01-02,Delta Co,Platform Engineer,https://jobs.example.org/delta/7,web,,,70,shortlisted,,,,,,,' > "$WORK/apps.csv"
+cp "$S/data/applications.csv" "$WORK/apps.bak" 2>/dev/null || : > "$WORK/apps.bak"
+cp "$WORK/apps.csv" "$S/data/applications.csv"
+echo '{"title": "Platform Engineer", "company": "Delta Co", "location": "Remote"}' > "$WORK/msg-3.jsonl"
+check "alerts: tracker match ingests fine" "$AE" ingest "$WORK/msg-3.jsonl" --source wellfound --message-id msg-3
+check "alerts: tracker match stays new" prints "Delta Co" "$AE" show new
+check "alerts: tracker match noted with the row id" grep -q "applications.csv id 7" "$INB"
+cp "$WORK/apps.bak" "$S/data/applications.csv"
+
+# an inbox from before the rename (data/linkedin/, linkedin_job_id column) is moved and upgraded
+L="$(scaffold legacy)"
+mkdir -p "$L/data/linkedin"
+printf '%s\n' 'linkedin_job_id,alert_date,alert_message_id,alert_query,title,company,location,remote_scope,easy_apply,actively_recruiting,linkedin_url,external_url,apply_channel,status,notes' \
+  '555,2026-01-01,m-old,q,Analyst,Old Co,Remote,eu,yes,no,https://www.linkedin.com/jobs/view/555/,,,linkedin_only,' > "$L/data/linkedin/inbox.csv"
+echo m-old > "$L/data/linkedin/processed_messages.txt"
+check "alerts: legacy inbox moved to data/alerts" sh -c '"$1" seen m-old && test -d "$2/data/alerts" && ! test -e "$2/data/linkedin"' _ "$L/scripts/alert_emails.py" "$L"
+check "alerts: legacy row upgraded (key, board link, board_only)" prints "linkedin:555" "$L/scripts/alert_emails.py" show board_only
+check "alerts: legacy row can be set by its new key" "$L/scripts/alert_emails.py" set linkedin:555 status=filtered
+check "alerts: legacy file rewritten with the new header" test "$(head -n 1 "$L/data/alerts/inbox.csv" | cut -d, -f1-2)" = "job_id,source"
 
 # ------------------------------------------------------------------ tracker.py
 FX="$REPO/tests/fixtures"
