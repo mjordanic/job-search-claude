@@ -18,7 +18,18 @@ scripts/new_application.sh "Company Name" "Short-Role" "Exact role title from th
   `{{NAME}}`-style placeholders; ask the user for the values.
 
 ## 2. Fill `notes.md` (do this before writing anything)
-- **Job ad snapshot:** paste the full ad text (ads disappear) + URL + date.
+- **Job ad snapshot:** ads disappear, so save a copy, but **don't retype the ad** (that
+  costs as many output tokens as the ad is long). Save the page with
+  `curl -fsSL "<ad URL>" -o data/applications/<folder>/ad.html`. If curl fails, make sure no
+  `ad.html` is left and write "not saved: <reason>" in `notes.md`. Otherwise check it without
+  reading it into context: `grep -ciF -- '<word>' data/applications/<folder>/ad.html`, where
+  `<word>` is one plain, distinctive word from the role title (letters only, no `&`, quotes or
+  dashes). If the count is 0, keep the file and write "ad.html saved, may lack the ad text
+  (JavaScript page)" in `notes.md`. In `notes.md`, record the
+  URL, the date, and the facts you need (the header lines, keyword map, questions below).
+- **Reading the ad and the research pages:** WebFetch with a precise question (what to return,
+  which sentences to quote), as in step 1 "Reading postings"; the browser's `get_page_text`
+  only for pages WebFetch cannot read; never screenshots.
 - **Company research** (4–8 searches/fetches): product, customers, stage & funding, team
   size, tech stack (from ad, engineering blog, GitHub), recent news, culture/values phrases
   they repeat, hiring manager name if public.
@@ -29,7 +40,9 @@ scripts/new_application.sh "Company Name" "Short-Role" "Exact role title from th
 - **Questions in the ad:** list them verbatim.
 
 ## 3. Tailor the CV (`CV_<name>_CompanyName.tex`)
-Look at earlier applications in `data/applications/` (if any) for the expected style and depth.
+For the expected style and depth, look at the latest earlier application in
+`data/applications/` (if any), not all of them. Change the copied CV with small edits (one
+section or bullet at a time); don't rewrite the whole file.
 
 ATS rules (keep the master's structure, which already follows them):
 - Single column, standard section names (Summary, Professional Experience, Selected Projects,
