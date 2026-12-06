@@ -13,14 +13,20 @@ Commands
              "easy_apply": false, "query": "alert keywords"}
         job_id is the board's own id when the email shows one in plain text; without it the
         key is made from company + title. easy_apply and query are optional (query overrides
-        --query, for emails that group jobs under several alerts).
-        New jobs are appended with status `new`. A job whose company + title match a row of
-        applications.csv, or (without a board id) an earlier inbox row, keeps `new` and gets a
-        note naming that row: Claude decides whether it is the same job. Such an inbox repeat
-        gets its own key (…-2, …-3). The script does not judge location or work mode either:
-        Claude sets `filtered` itself, with a reason in `notes`, using data/profile/profile.md.
-        Only a known board job id is skipped. The message id is remembered so an email is
-        never processed twice (see `seen`).
+        --query, for emails that group jobs under several alerts). An optional "drop_reason"
+        (the reader's suggestion that the job clearly does not fit) goes into the notes; the
+        job stays `new` until Claude confirms it with `set ... status=filtered`.
+        New jobs are appended with status `new`. A job whose company + title (case and
+        punctuation ignored) match an applications.csv row found in the last 183 days is a
+        duplicate: it is saved as `skipped`, notes "same as tracker #N (<status>, <date>)".
+        Exception: if that row is `skipped` and the job's location differs from the row's
+        location_remote, it stays `new` with a "same job?" note. A match with an older row,
+        or (without a board id) with an earlier inbox row, keeps `new` and gets a note naming
+        that row: Claude decides whether it is the same job. Such an inbox repeat gets its own
+        key (…-2, …-3). The script does not judge location or work mode either: Claude sets
+        `filtered` itself, with a reason in `notes`, using data/profile/profile.md. A known
+        board job id is not added again. The message id is remembered so an email is never
+        processed twice (see `seen`).
         A file with no jobs is still recorded as processed (with a warning), so the email is
         not retried forever. A line that is not valid JSON, has a bad job_id, or has neither
         a job_id nor company + title is reported and skipped; the valid lines are saved, the
@@ -28,6 +34,9 @@ Commands
         (already-saved jobs are not duplicated).
   seen MESSAGE_ID     exit 0 + print "seen" if that email was already ingested, else exit 1.
   pending             list rows with status `new` (jobs still to be found elsewhere).
+  mark-run            record today as the day step 1b last ran (data/alerts/last_run.txt).
+  ran-today           exit 0 + print "ran today" if step 1b ran today, else print the last
+                      run date (or "never") and exit 1.
   set JOB_ID key=value [key=value ...]
                       update fields, e.g. external_url=... apply_channel=ashby status=resolved
   show [STATUS]       print the inbox (optionally only one status) as a table.
@@ -49,12 +58,15 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from tracker import Index, same_as
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 ALERTS = DATA / "alerts"
 LEGACY = DATA / "linkedin"
 INBOX = ALERTS / "inbox.csv"
 SEEN = ALERTS / "processed_messages.txt"
+LAST_RUN = ALERTS / "last_run.txt"
 APPLICATIONS = DATA / "applications.csv"
 
 FIELDS = [
@@ -104,12 +116,11 @@ def write_inbox(rows: list[dict]) -> None:
             w.writerow({k: r.get(k, "") for k in FIELDS})
 
 
-def tracker_rows() -> dict[tuple[str, str], dict]:
+def tracker_index() -> Index:
     if not APPLICATIONS.exists():
-        return {}
+        return Index([])
     with APPLICATIONS.open(newline="", encoding="utf-8") as f:
-        return {(r.get("company", "").strip().lower(), r.get("role", "").strip().lower()): r
-                for r in csv.DictReader(f)}
+        return Index(list(csv.DictReader(f)))
 
 
 def seen_messages() -> set[str]:
@@ -187,9 +198,9 @@ def cmd_ingest(a: argparse.Namespace) -> int:
     rows = read_inbox()
     before = len(rows)
     known = {r["job_id"] for r in rows}
-    tracked = tracker_rows()
+    tracked = tracker_index()
     in_this_email: dict[str, int] = {}
-    added = 0
+    added = duplicates = 0
     for j in jobs:
         key = f"{source}:{j['key']}"
         notes = []
@@ -213,23 +224,33 @@ def cmd_ingest(a: argparse.Namespace) -> int:
             while key in known:
                 i += 1
                 key = f"{base}-{i}"
-        match = tracked.get((j["company"].lower(), j["title"].lower()))
-        if match:
+        status = "new"
+        dup, match = tracked.duplicate(j["company"], j["title"], j["location"])
+        if dup:
+            status, notes = "skipped", [same_as(dup)]
+            duplicates += 1
+        elif match:
             notes.append(f"same company + title as applications.csv id {match.get('id', '?')} "
-                         f"({match.get('status', '')}, {match.get('url', '')}): same job?")
+                         f"({match.get('status', '')}, {match.get('date_found', '')}, "
+                         f"{match.get('location_remote', '') or 'no location'}, {match.get('url', '')}): same job?")
+        drop = str(j.get("drop_reason") or "").strip()
+        if drop and status == "new":
+            notes.append(f"reader suggests filtered: {drop}")
         notes = "; ".join(notes)
         board_url = BOARD_URLS[source].format(j["job_id"]) if j["job_id"] and source in BOARD_URLS else ""
         rows.append({
             "job_id": key, "source": source, "alert_date": alert_date, "alert_message_id": msg_id,
             "alert_query": j["query"] or query, "title": j["title"], "company": j["company"],
             "location": j["location"], "easy_apply": "yes" if j.get("easy_apply") else "no",
-            "board_url": board_url, "status": "new", "notes": notes,
+            "board_url": board_url, "status": status, "notes": notes,
         })
         known.add(key)
         added += 1
-        print(f"  + {key} {j['company']} – {j['title']} – {j['location']}" + (f"  [{notes}]" if notes else ""))
+        mark = "~" if dup else "+"
+        print(f"  {mark} {key} {j['company']} – {j['title']} – {j['location']}" + (f"  [{notes}]" if notes else ""))
     write_inbox(rows)
-    print(f"{added} new job(s) added, {len(jobs) - added} already known.")
+    print(f"{added} job(s) added ({duplicates} skipped as duplicates of a recent tracker row), "
+          f"{len(jobs) - added} already known.")
     if errors:
         print(f"{len(errors)} bad line(s) skipped: fix {path} and run ingest again; "
               "the message was NOT recorded as processed.", file=sys.stderr)
@@ -287,6 +308,21 @@ def cmd_seen(a: argparse.Namespace) -> int:
     return 1
 
 
+def cmd_mark_run(_a: argparse.Namespace) -> int:
+    ALERTS.mkdir(parents=True, exist_ok=True)
+    LAST_RUN.write_text(date.today().isoformat() + "\n")
+    return 0
+
+
+def cmd_ran_today(_a: argparse.Namespace) -> int:
+    last = LAST_RUN.read_text().strip() if LAST_RUN.exists() else ""
+    if last == date.today().isoformat():
+        print("ran today")
+        return 0
+    print(f"last run: {last or 'never'}")
+    return 1
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -301,6 +337,8 @@ def main(argv: list[str]) -> int:
     p.add_argument("message_id")
     p.set_defaults(func=cmd_seen)
     sub.add_parser("pending", help="list rows with status new").set_defaults(func=cmd_pending)
+    sub.add_parser("mark-run", help="record that step 1b ran today").set_defaults(func=cmd_mark_run)
+    sub.add_parser("ran-today", help="exit 0 if step 1b ran today").set_defaults(func=cmd_ran_today)
     p = sub.add_parser("set", help="update fields of one job, e.g. status=resolved external_url=...")
     p.add_argument("job_id", help="as `pending` or `show` prints it, e.g. linkedin:1234567890")
     p.add_argument("pairs", nargs="+", metavar="key=value")

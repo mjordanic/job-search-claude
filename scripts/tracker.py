@@ -3,15 +3,20 @@
 
 Commands
   dedupe [FILE]       read job candidates as JSONL (one {"company", "role", "url", ...} per line)
-                      from FILE or stdin and drop only those whose URL (ignoring http/https, www.,
+                      from FILE or stdin and drop those whose URL (ignoring http/https, www.,
                       a trailing /, #fragment and utm_ parameters) is already in a tracker row, in
                       data/seen.txt, or earlier in the same input. A job whose company + role
-                      (ignoring case and punctuation) matches a row is kept, with a "known" note
-                      naming that row (e.g. "id 12 skipped: US only"), for Claude to judge.
-                      The counts go to stderr.
-  dedupe --url URL [--company C --role R]
-                      check one job: exit 1 if its URL is in the tracker or data/seen.txt, else
-                      exit 0 (and name any row with the same company + role).
+                      (ignoring case and punctuation) matches a row found in the last 183 days
+                      is a duplicate: dropped, and named on stderr with that row ("same as
+                      tracker #12 (shortlisted, 2026-03-01)"). Exception: if that row is
+                      `skipped` and the job's "location" differs from the row's
+                      location_remote, it is kept with a "known" note. A match with an older
+                      row is kept with a "known" note naming it (e.g. "id 12 skipped: US
+                      only"), for Claude to judge. The counts go to stderr.
+  dedupe --url URL [--company C --role R [--location L]]
+                      check one job: exit 1 if its URL is in the tracker or data/seen.txt, or
+                      it is a duplicate as above; else exit 0 (and name any older row, or
+                      skipped row elsewhere, with the same company + role).
   seen FILE           append the URLs in FILE (JSONL of the candidates Claude judged, e.g.
                       data/shortlists/YYYY-MM-DD_judged.jsonl) to data/seen.txt, so later dedupe
                       runs drop them. Delete data/seen.txt to see every job again.
@@ -36,7 +41,7 @@ import os
 import re
 import sys
 import tempfile
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
@@ -51,6 +56,7 @@ FIELDS = [
 ]
 STATUSES = ("shortlisted", "cv_ready", "drafted", "sent", "interview", "rejected", "offer",
             "skipped", "closed")
+DUPLICATE_DAYS = 183  # a company + role match with a row found this recently is a duplicate
 TABLE = {"id": 4, "status": 11, "fit_score": 5, "company": 22, "role": 32, "next_action": 30}
 
 
@@ -65,11 +71,20 @@ def url_key(url: str) -> str:
     return host + parts.path.rstrip("/") + ("?" + query if query else "")
 
 
+def norm(s: str) -> str:
+    return " ".join(re.sub(r"[^\w]+", " ", (s or "").lower()).split())
+
+
 def name_key(company: str, role: str) -> str:
-    def norm(s: str) -> str:
-        return " ".join(re.sub(r"[^\w]+", " ", (s or "").lower()).split())
     c, r = norm(company), norm(role)
     return f"{c}|{r}" if c and r else ""
+
+
+def found_on(r: dict) -> date | None:
+    try:
+        return date.fromisoformat((r.get("date_found") or "").strip())
+    except ValueError:
+        return None
 
 
 class Index:
@@ -77,7 +92,7 @@ class Index:
 
     def __init__(self, rows: list[dict]):
         self.urls: dict[str, dict] = {}
-        self.names: dict[str, dict] = {}
+        self.names: dict[str, list[dict]] = {}
         for r in rows:
             self.add(r)
 
@@ -86,7 +101,7 @@ class Index:
         if u:
             self.urls.setdefault(u, r)
         if n:
-            self.names.setdefault(n, r)
+            self.names.setdefault(n, []).append(r)
 
     def by_url(self, url: str) -> dict | None:
         u = url_key(url)
@@ -94,7 +109,28 @@ class Index:
 
     def by_name(self, company: str, role: str) -> dict | None:
         n = name_key(company, role)
-        return self.names.get(n) if n else None
+        return self.names.get(n, [None])[0] if n else None
+
+    def duplicate(self, company: str, role: str, location: str = "") -> tuple[dict | None, dict | None]:
+        """(row this job duplicates, row to name in a "same job?" note); at most one is set.
+
+        Duplicate: same company + role as a row found in the last DUPLICATE_DAYS days, unless
+        that row is `skipped` and this job's location differs from its location_remote."""
+        rows = self.names.get(name_key(company, role), []) if name_key(company, role) else []
+        if not rows:
+            return None, None
+        since = date.today() - timedelta(days=DUPLICATE_DAYS)
+        recent = [r for r in rows if (found_on(r) or date.min) >= since]
+        if not recent:
+            return None, rows[-1]
+        r = max(recent, key=found_on)
+        if r.get("status") == "skipped" and norm(location) and norm(location) != norm(r.get("location_remote", "")):
+            return None, r
+        return r, None
+
+
+def same_as(r: dict) -> str:
+    return f"same as tracker #{r.get('id')} ({r.get('status')}, {r.get('date_found')})"
 
 
 def describe(r: dict) -> str:
@@ -189,13 +225,16 @@ def cmd_dedupe(a: argparse.Namespace) -> int:
         if url_key(a.url) in seen:
             print(f"seen in an earlier search ({SEEN.name}), not in the tracker")
             return 1
-        similar = index.by_name(a.company, a.role)
+        dup, similar = index.duplicate(a.company, a.role, a.location)
+        if dup:
+            print(f"duplicate: {same_as(dup)} | {dup.get('url')}")
+            return 1
         print("new" + (f"; same company + role as {describe(similar)} | {similar.get('url')}" if similar else ""))
         return 0
     src = open(a.file, encoding="utf-8") if a.file and a.file != "-" else sys.stdin
     batch: set[str] = set()
     jobs, bad = read_jsonl(src)
-    kept = known = in_seen = repeated = 0
+    kept = known = in_seen = repeated = duplicates = 0
     for job in jobs:
         u = url_key(job.get("url", ""))
         if u and u in index.urls:
@@ -209,12 +248,19 @@ def cmd_dedupe(a: argparse.Namespace) -> int:
             continue
         if u:
             batch.add(u)
-        similar = index.by_name(job.get("company", ""), job.get("role", ""))
+        dup, similar = index.duplicate(str(job.get("company") or ""), str(job.get("role") or ""),
+                                       str(job.get("location") or ""))
+        if dup:
+            print(f"duplicate: {job.get('company')} | {job.get('role')} | {job.get('url')}: {same_as(dup)}",
+                  file=sys.stderr)
+            duplicates += 1
+            continue
         if similar:
             job["known"] = describe(similar)
         sys.stdout.write(json.dumps(job, ensure_ascii=False) + "\n")
         kept += 1
-    print(f"{kept} new, {known} already in the tracker, {in_seen} seen before, {repeated} repeated"
+    print(f"{kept} new, {known} already in the tracker, {in_seen} seen before, {repeated} repeated, "
+          f"{duplicates} duplicate(s) of a recent tracker row"
           + (f", {bad} bad line(s)" if bad else ""), file=sys.stderr)
     return 1 if bad else 0
 
@@ -308,6 +354,7 @@ def main(argv: list[str]) -> int:
     p.add_argument("--url", default="")
     p.add_argument("--company", default="")
     p.add_argument("--role", default="")
+    p.add_argument("--location", default="", help="the job's location, for the skipped-row exception")
     p.set_defaults(func=cmd_dedupe)
     p = sub.add_parser("seen", help="append the URLs of judged candidates (JSONL) to data/seen.txt")
     p.add_argument("file", help="judged candidates JSONL, e.g. data/shortlists/YYYY-MM-DD_judged.jsonl")

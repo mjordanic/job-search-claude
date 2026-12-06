@@ -53,7 +53,8 @@ The rules Claude follows are in `CLAUDE.md`. The most important ones:
    packs that need extra attachments (certificates: add them to the draft yourself); jobs that
    are not posted online.
 7. **Email:** Gmail only.
-8. **Cost:** figures per step will be added here once they have been measured.
+8. **Cost:** figures per step will be added here once they have been measured. To keep it
+   low, run one step per session and pick the model per step ([Daily use](#daily-use)).
 
 ## Repository layout
 
@@ -67,7 +68,8 @@ job-search-claude/            ← this repo (public scaffold)
 │   ├── build_pdf.sh          ← .tex → PDF, cleans aux files, checks the text layer
 │   ├── check_links.py        ← fails on redirect/tracking-wrapped links (for a PDF it checks its .tex)
 │   ├── check_placeholders.py ← fails on template placeholders left in an application
-│   ├── alert_emails.py       ← job-alert inbox (bookkeeping only, never contacts a job board)
+│   ├── alert_emails.py       ← job-alert inbox (bookkeeping only, never contacts a job board;
+│   │                           ingest skips duplicates of tracker rows by the same 183-day rule)
 │   ├── tracker.py            ← dedupe / seen / add / set / show rows of applications.csv
 │   ├── ats_jobs.py           ← job lists from Greenhouse, Lever, Ashby, Workable boards
 │   ├── hn_jobs.py            ← job posts from HN "Ask HN: Who is hiring?"
@@ -97,7 +99,7 @@ to run each one. They need only Python 3 (standard library) and can be run by ha
 
 | Script | What it does |
 |---|---|
-| `scripts/tracker.py` | `dedupe` drops jobs (JSONL) whose URL is already in `applications.csv` or `data/seen.txt`, and keeps a job with the same company + role as a row but another URL, with a note naming that row (HN lines have no company or role, so each HN post Claude considers is checked with `dedupe --url … --company … --role …`); `seen` adds the URLs of the candidates Claude judged (`data/shortlists/YYYY-MM-DD_judged.jsonl`) to `data/seen.txt` (delete it to see every job again); `add` / `set` write a row with checked fields and statuses (`add` refuses only a known URL); `show` prints one row or a compact table. Claude never has to read the whole tracker. |
+| `scripts/tracker.py` | `dedupe` drops jobs (JSONL) whose URL is already in `applications.csv` or `data/seen.txt`, and drops as a duplicate a job whose company + role (case and punctuation ignored) match a row found in the last 183 days, naming that row; a match with an older row, or with a `skipped` row when the new posting gives another location, is kept with a note naming the row, for Claude to judge (HN lines have no company or role, so each HN post Claude considers is checked with `dedupe --url … --company … --role …`); `seen` adds the URLs of the candidates Claude judged (`data/shortlists/YYYY-MM-DD_judged.jsonl`) to `data/seen.txt` (delete it to see every job again); `add` / `set` write a row with checked fields and statuses (`add` refuses only a known URL); `show` prints one row or a compact table. Claude never has to read the whole tracker. |
 | `scripts/ats_jobs.py` | Lists a company's open jobs from its public Greenhouse, Lever, Ashby or Workable board feed (`ashby:acme` or the board URL) as JSONL, with the board's own location and remote fields. No title, age or remote filtering (Claude judges fit). |
 | `scripts/hn_jobs.py` | Lists the posts of the latest HN "Who is hiring?" thread (HN Algolia API) as JSONL: link, date, the full text and the links of each post. No filtering; Claude judges fit. |
 
@@ -191,12 +193,35 @@ Open Claude Code in this folder (or a Claude Desktop chat with the folder connec
 
 | You say | Claude does |
 |---|---|
-| "Run a job search." | Steps 1b + 1 → `data/shortlists/<today>.md` + rows in `data/applications.csv` |
+| "Read my job alerts." | Step 1b → alert jobs found on employers' sites, in `data/alerts/` |
+| "Run a job search." | Step 1 → `data/shortlists/<today>.md` + rows in `data/applications.csv` |
 | "Prepare applications for #1, #3 and #4." | Step 2 for each → `data/applications/<date>_<Company>_<Role>/` |
 | "Prepare an application for <job URL>." | Same, for a job you found yourself |
 | "Make the Gmail drafts." | Step 3 → drafts with PDFs attached, status `drafted`; you fix each draft's links in Gmail and press Send |
 | "Fill in the form for Acme." | Step 4 → fills the form, **stops before Submit** |
 | "I applied to Acme." / "sent Acme" | After you pressed Send or Submit yourself: marks it `sent`, follow-up in 7 days |
+
+**One step per session.** Start a new session (or type `/clear`) before each step, and run
+1b before 1. Claude re-reads the whole conversation on every turn, so the alert emails read in
+step 1b would otherwise be paid for again on every turn of step 1 (in one measured run that
+was most of step 1's cost). Everything a later step needs is in files (`data/alerts/`, the
+shortlist, the tracker, the application folder), so nothing is lost.
+
+**A model per step.** Guidance, not configuration: in Claude Code you switch with `/model`
+(in Claude Desktop, with the model menu) before the step.
+
+| Step | Model |
+|---|---|
+| 1b (read alert emails) | the mid-tier one (e.g. Sonnet) |
+| 1 (judge lists, score) | the mid-tier one (e.g. Sonnet) |
+| 2 (tailor CV and letter) | the strongest (e.g. Opus): the writing and the "never invent" check matter most here |
+| 3 (Gmail drafts) and 4 (forms) | the mid-tier one |
+
+**Helpers on the cheapest model.** Every subagent that reads pages or emails (alert emails,
+employer-site lookups, job ads, long job lists) runs on the cheapest model (e.g. Haiku); only
+judging, hard-filter decisions and scoring stay in the main session, on the model above. The
+playbooks say which work goes to a helper. Where subagents are not available (e.g. Claude
+Desktop) the main session does that work itself.
 
 Track everything in `data/applications.csv`. Commit your progress in `data/`:
 ```bash
@@ -204,11 +229,12 @@ cd data && git add -A && git commit -m "applications $(date +%F)" && git push
 ```
 
 ### Scheduled runs
-In Claude Desktop: *"Create a scheduled task, weekdays at 08:40, using my job-search folder:
-follow CLAUDE.md, run steps 1b and 1, then step 2 for the top 3 jobs at or above the
-auto-prepare threshold in my profile, then
-step 3 (drafts only), and notify me with a summary."* Your computer must be on. Scheduled
-runs never send or submit anything.
+In Claude Desktop, create two scheduled tasks, so step 1b and the rest each get their own
+session: *"Create a scheduled task, weekdays at 08:30, using my job-search folder: follow
+CLAUDE.md and run step 1b."* and *"Create a scheduled task, weekdays at 08:50, using my
+job-search folder: follow CLAUDE.md, run step 1, then step 2 for the top 3 jobs at or above
+the auto-prepare threshold in my profile, then step 3 (drafts only), and notify me with a
+summary."* Your computer must be on. Scheduled runs never send or submit anything.
 
 ## Updating the pipeline
 ```bash

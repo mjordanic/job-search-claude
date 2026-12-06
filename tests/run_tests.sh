@@ -147,6 +147,14 @@ check "check_links: PDF and its .tex in a folder report a link once" \
 # ------------------------------------------------------------------ alert_emails.py
 AE="$S/scripts/alert_emails.py"
 INB="$S/data/alerts/inbox.csv"
+check "alerts: ran-today fails before 1b ever ran" exits 1 "$AE" ran-today
+check "alerts: ran-today says never before the first run" prints "last run: never" "$AE" ran-today
+check "alerts: mark-run succeeds" "$AE" mark-run
+check "alerts: ran-today passes after mark-run" prints "ran today" "$AE" ran-today
+echo 2020-01-01 > "$S/data/alerts/last_run.txt"
+check "alerts: ran-today fails on an older run date" exits 1 "$AE" ran-today
+check "alerts: ran-today names the older run date" prints "last run: 2020-01-01" "$AE" ran-today
+rm "$S/data/alerts/last_run.txt"
 : > "$WORK/empty.jsonl"
 check "alerts: email with no jobs is recorded, exit 0 (E9)" "$AE" ingest "$WORK/empty.jsonl" --source linkedin --message-id msg-empty
 check "alerts: that email now reports seen (E9)" "$AE" seen msg-empty
@@ -218,13 +226,28 @@ check "alerts: company + title without letters is a bad line" exits 1 "$AE" inge
 
 # company + title already in applications.csv: flagged for Claude, never skipped by the script
 printf '%s\n' 'id,date_found,company,role,url,source,location_remote,company_stage,fit_score,status,folder,apply_channel,contact,date_drafted,date_sent,next_action,notes' \
-  '7,2026-01-02,Delta Co,Platform Engineer,https://jobs.example.org/delta/7,web,,,70,shortlisted,,,,,,,' > "$WORK/apps.csv"
+  '7,2020-01-02,Delta Co,Platform Engineer,https://jobs.example.org/delta/7,web,,,70,shortlisted,,,,,,,' \
+  "8,$TODAY,Epsilon,ML Engineer,https://jobs.example.org/eps/8,web,,,80,drafted,,,,,,," \
+  "9,$TODAY,Zeta,Data Scientist,https://jobs.example.org/zeta/9,web,Berlin on-site,,,skipped,,,,,,,on-site" > "$WORK/apps.csv"
 cp "$S/data/applications.csv" "$WORK/apps.bak" 2>/dev/null || : > "$WORK/apps.bak"
 cp "$WORK/apps.csv" "$S/data/applications.csv"
 echo '{"title": "Platform Engineer", "company": "Delta Co", "location": "Remote"}' > "$WORK/msg-3.jsonl"
 check "alerts: tracker match ingests fine" "$AE" ingest "$WORK/msg-3.jsonl" --source wellfound --message-id msg-3
 check "alerts: tracker match stays new" prints "Delta Co" "$AE" show new
 check "alerts: tracker match noted with the row id" grep -q "applications.csv id 7" "$INB"
+printf '%s\n' '{"title": "ml engineer!", "company": "EPSILON", "location": "Remote"}' \
+  '{"title": "Data Scientist", "company": "Zeta", "location": "Remote, EU"}' \
+  '{"title": "Data Scientist", "company": "Zeta", "location": "Berlin, on-site"}' \
+  '{"title": "BI Analyst", "company": "Eta", "location": "Remote", "drop_reason": "BI title"}' > "$WORK/msg-8.jsonl"
+check "alerts: ingest with recent tracker matches" "$AE" ingest "$WORK/msg-8.jsonl" --source wellfound --message-id msg-8
+check "alerts: recent tracker match is skipped, naming the row" \
+  grep -q "^wellfound:epsilon-ml-engineer,.*,skipped,\"same as tracker #8 (drafted, $TODAY)" "$INB"
+check "alerts: skipped row, other location stays new with a note" \
+  grep -q "^wellfound:zeta-data-scientist,.*,new,\"same company + title as applications.csv id 9" "$INB"
+check "alerts: skipped row, same location is a duplicate" \
+  grep -q "^wellfound:zeta-data-scientist-2,.*,skipped,\"same as tracker #9" "$INB"
+check "alerts: reader's drop_reason is a note, job stays new" \
+  grep -q "^wellfound:eta-bi-analyst,.*,new,reader suggests filtered: BI title" "$INB"
 cp "$WORK/apps.bak" "$S/data/applications.csv"
 
 # an inbox from before the rename (data/linkedin/, linkedin_job_id column) is moved and upgraded
@@ -283,15 +306,35 @@ printf '%s\n' '{"company": "Acme", "role": "Software Engineer", "url": "https://
   '{"company": "Acme", "role": "Software Engineer", "url": "https://job-boards.greenhouse.io/acme/jobs/2"}' > "$WORK/same_title.jsonl"
 check "tracker: dedupe keeps same-title postings with different URLs" \
   test "$("$TR" dedupe "$WORK/same_title.jsonl" 2>/dev/null | wc -l)" -eq 2
-# company + role never drops or refuses: the job stays, with a note naming the row
-"$TR" set 2 "notes=US only" >/dev/null 2>&1
+# company + role (case and punctuation ignored) of a row found in the last 183 days: a duplicate
+"$TR" set 2 "notes=US only" location_remote="US remote" >/dev/null 2>&1
 printf '%s\n' '{"company": "EXAMPLE CO", "role": "analyst", "url": "https://example.org/careers/analyst-eu"}' > "$WORK/similar.jsonl"
-check "tracker: dedupe keeps a company + role match" test "$("$TR" dedupe "$WORK/similar.jsonl" 2>/dev/null | wc -l)" -eq 1
-check "tracker: dedupe notes the matching row" prints '"known": "id 2 skipped: US only"' "$TR" dedupe "$WORK/similar.jsonl"
-check "tracker: dedupe --url: company + role match on another URL is new" "$TR" dedupe \
+check "tracker: dedupe drops a recent company + role match" test "$("$TR" dedupe "$WORK/similar.jsonl" 2>/dev/null | wc -l)" -eq 0
+check "tracker: dedupe names the recent row it duplicates" prints "same as tracker #2 (skipped, $TODAY)" \
+  sh -c '"$1" dedupe "$2" 2>&1 >/dev/null' _ "$TR" "$WORK/similar.jsonl"
+check "tracker: dedupe counts duplicates" prints "1 duplicate(s) of a recent tracker row" \
+  sh -c '"$1" dedupe "$2" 2>&1 >/dev/null' _ "$TR" "$WORK/similar.jsonl"
+# exception: the row was skipped and the new posting is somewhere else
+printf '%s\n' '{"company": "Example Co", "role": "Analyst", "location": "Remote, EU", "url": "https://example.org/careers/analyst-eu"}' > "$WORK/elsewhere.jsonl"
+check "tracker: dedupe keeps a skipped row's job in another location" test "$("$TR" dedupe "$WORK/elsewhere.jsonl" 2>/dev/null | wc -l)" -eq 1
+check "tracker: dedupe notes the skipped row" prints '"known": "id 2 skipped: US only"' "$TR" dedupe "$WORK/elsewhere.jsonl"
+printf '%s\n' '{"company": "Example Co", "role": "Analyst", "location": "us remote", "url": "https://example.org/careers/analyst-us"}' > "$WORK/sameplace.jsonl"
+check "tracker: dedupe drops a skipped row's job in the same location" test "$("$TR" dedupe "$WORK/sameplace.jsonl" 2>/dev/null | wc -l)" -eq 0
+check "tracker: dedupe --url: a recent company + role match exits 1" exits 1 "$TR" dedupe \
   --url https://acme.example.org/careers/senior-ai-engineer --company Acme --role "Senior AI Engineer"
-check "tracker: dedupe --url names the company + role match" prints "same company + role as id 1" "$TR" dedupe \
+check "tracker: dedupe --url names the row it duplicates" prints "duplicate: same as tracker #1 (cv_ready, $TODAY)" "$TR" dedupe \
   --url https://acme.example.org/careers/senior-ai-engineer --company Acme --role "Senior AI Engineer"
+check "tracker: dedupe --url --location: skipped row, other location is new" prints "same company + role as id 2" "$TR" dedupe \
+  --url https://example.org/careers/analyst-eu --company "Example Co" --role Analyst --location "Remote, EU"
+check "tracker: dedupe --url: shortlisted row, other location is still a duplicate" exits 1 "$TR" dedupe \
+  --url https://acme.example.org/careers/senior-ai-engineer --company Acme --role "Senior AI Engineer" --location Berlin
+# an older row is not a duplicate: the job stays, with a note naming it
+"$TR" add company=Initech "role=Data Engineer" status=skipped date_found=2020-01-01 url=https://initech.example.org/1 >/dev/null 2>&1
+printf '%s\n' '{"company": "Initech", "role": "Data Engineer", "url": "https://initech.example.org/2"}' > "$WORK/old.jsonl"
+check "tracker: dedupe keeps a match with a row older than 183 days" test "$("$TR" dedupe "$WORK/old.jsonl" 2>/dev/null | wc -l)" -eq 1
+check "tracker: dedupe notes the older row" prints '"known": "id ' "$TR" dedupe "$WORK/old.jsonl"
+check "tracker: dedupe --url: older row match is new, named" prints "new; same company + role as id" "$TR" dedupe \
+  --url https://initech.example.org/2 --company Initech --role "Data Engineer"
 check "tracker: add accepts a company + role match with another URL" "$TR" add company=ACME \
   "role=senior ai-engineer" status=skipped url=https://acme.example.org/careers/senior-ai-engineer
 check "tracker: add warns about that match" prints "warning: same company + role as id 1" \
@@ -300,9 +343,9 @@ check "tracker: add still refuses that URL" exits 1 "$TR" add company=Acme \
   "role=Senior AI Engineer" status=skipped url=https://acme.example.org/careers/senior-ai-engineer
 HOOLI_ID=$("$TR" add company=Hooli "role=ML Engineer" status=skipped url=https://news.ycombinator.com/item?id=9001 2>/dev/null \
   | sed -n 's/^added id \([0-9]*\):.*/\1/p')
-check "tracker: dedupe --url: a monthly HN repost (new item id) is new" "$TR" dedupe \
+check "tracker: dedupe --url: a monthly HN repost (new item id) is a duplicate" exits 1 "$TR" dedupe \
   --url https://news.ycombinator.com/item?id=9500 --company Hooli --role "ML Engineer"
-check "tracker: dedupe --url names the earlier HN row" prints "same company + role as id $HOOLI_ID" "$TR" dedupe \
+check "tracker: dedupe --url names the earlier HN row" prints "same as tracker #$HOOLI_ID" "$TR" dedupe \
   --url https://news.ycombinator.com/item?id=9500 --company Hooli --role "ML Engineer"
 # seen list: data/seen.txt
 printf '%s\n' '{"url": "https://news.ycombinator.com/item?id=9700"}' '{"url": "https://www.boards.example.org/j/7/?utm_source=x"}' \

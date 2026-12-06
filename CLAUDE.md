@@ -22,11 +22,17 @@ Read this file fully before doing anything in this folder.
 ## The pipeline
 | Step | Playbook | Output |
 |---|---|---|
-| 1b. Alert emails (every run, before 1) | `instructions/1b_alert_emails.md` | `data/alerts/inbox.csv`; jobs found on the employer's site (`resolved`) are scored and added in step 1 |
+| 1b. Alert emails (every run, in its own session before 1) | `instructions/1b_alert_emails.md` | `data/alerts/inbox.csv`; jobs found on the employer's site (`resolved`) are scored and added in step 1 |
 | 1. Find jobs | `instructions/1_find_jobs.md` | `data/shortlists/YYYY-MM-DD.md`, new rows in `data/applications.csv` (status `shortlisted` or `skipped`) |
 | 2. Tailor application | `instructions/2_tailor_application.md` | `data/applications/YYYY-MM-DD_Company_Role/` with CV, (cover letter), email, (answers) |
 | 3. Draft & notify | `instructions/3_draft_and_notify.md` | Gmail draft, status `drafted`, notification to the user |
 | 4. Web forms (on request only) | `instructions/4_browser_forms.md` | Form filled and left open before Submit; the user checks it and clicks Submit |
+
+Run each step in its own session (or after `/clear`), 1b before 1: every turn re-reads the
+whole conversation, and the state is in files, so a new session loses nothing. When the user
+asks for several steps at once, do them in order and tell them to start a new session for the
+next step next time. Step 1 never searches or reads Gmail: if 1b has not run today, it tells
+the user to run 1b in a new session first.
 
 ## Hard rules
 - **Claude never sends an email and never submits a form; the user always presses Send and
