@@ -4,7 +4,7 @@
 - Job URL: 
 - Source (where found): 
 - Posted on: 
-- Remote rules: 
+- Work mode / location rules: 
 - Salary (if stated): 
 - Fit score: /100
 - Apply channel: email / ATS form / other: 
