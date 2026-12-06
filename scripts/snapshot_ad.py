@@ -18,6 +18,7 @@ import json
 import re
 import sys
 from datetime import date
+from html import unescape
 from pathlib import Path
 from urllib.error import URLError
 
@@ -86,7 +87,10 @@ def from_posting(p: dict) -> tuple[str, list[str], str]:
         ("Salary", salary(p.get("baseSalary"))),
     ]
     title = str(p.get("title") or "")
-    return title, [f"- {k}: {v}" for k, v in facts if v], html_to_text(str(p.get("description") or ""))
+    desc = str(p.get("description") or "")
+    if "<" not in desc and "&lt;" in desc:
+        desc = unescape(desc)
+    return title, [f"- {k}: {v}" for k, v in facts if v], html_to_text(desc)
 
 
 def snapshot(url: str, html: str) -> tuple[str, int]:

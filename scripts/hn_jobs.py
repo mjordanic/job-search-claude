@@ -2,14 +2,13 @@
 """Job posts from the latest Hacker News "Ask HN: Who is hiring?" thread, as compact JSONL.
 
 Usage
-  scripts/hn_jobs.py [--remote] [--include WORD ...] [--title TEXT ...] [--chars N] [--thread ID]
+  scripts/hn_jobs.py [--remote] [--include WORD ...] [--title TEXT ...] [--chars N]
 
   --remote        keep posts that say REMOTE (and not "no remote" / "not remote")
   --include WORD  keep posts that mention WORD anywhere (whole word, case ignored); repeat for
                   alternatives, e.g. --include Europe --include EU --include EMEA --include worldwide
   --title TEXT    keep posts that contain TEXT (case ignored); repeat for alternatives
   --chars N       length of the text excerpt per post (default 600)
-  --thread ID     a specific thread instead of the latest one
   --from-file F   read a saved thread (the HN Algolia items JSON) instead of the network (tests)
 
 Each output line: {"company", "role", "header", "url", "remote", "posted", "links", "text",
@@ -80,14 +79,13 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--include", action="append", default=[], metavar="WORD")
     parser.add_argument("--title", action="append", default=[], metavar="TEXT")
     parser.add_argument("--chars", type=int, default=600)
-    parser.add_argument("--thread", default="")
     parser.add_argument("--from-file", default="", metavar="FILE")
     a = parser.parse_args(argv)
     try:
         if a.from_file:
             thread = json.loads(Path(a.from_file).read_text(encoding="utf-8"))
         else:
-            thread = fetch_json(ITEM.format(id=a.thread or latest_thread()))
+            thread = fetch_json(ITEM.format(id=latest_thread()))
     except (ValueError, OSError, URLError) as e:
         print(f"FAILED: {e}", file=sys.stderr)
         return 1

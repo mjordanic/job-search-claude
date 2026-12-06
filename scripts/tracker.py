@@ -5,8 +5,9 @@ Commands
   dedupe [FILE]       read job candidates as JSONL (one {"company", "role", "url", ...} per line)
                       from FILE or stdin and print only those not in the tracker yet. A job is
                       known when its URL (ignoring http/https, www., a trailing /, #fragment and
-                      utm_ parameters) or its company + role (ignoring case and punctuation) is
-                      already in a row. The count of dropped jobs goes to stderr.
+                      utm_ parameters) is already in a row, or its company + role (ignoring case and
+                      punctuation) is, unless both URLs are on the same host: different
+                      postings on one job board (e.g. one per location) are different jobs. The count of dropped jobs goes to stderr.
   dedupe --url URL [--company C --role R]
                       check one job: exit 1 and print the matching row if it is known, else exit 0.
   add key=value ...   append one row. company, role and status are required; id (next number)
@@ -63,10 +64,17 @@ def name_key(company: str, role: str) -> str:
     return f"{c}|{r}" if c and r else ""
 
 
+def host(key: str) -> str:
+    return re.split(r"[/?]", key, maxsplit=1)[0]
+
+
 def find(rows: list[dict], url: str = "", company: str = "", role: str = "") -> dict | None:
     u, n = url_key(url), name_key(company, role)
     for r in rows:
-        if (u and url_key(r.get("url", "")) == u) or (n and name_key(r.get("company", ""), r.get("role", "")) == n):
+        ru = url_key(r.get("url", ""))
+        if u and ru == u:
+            return r
+        if n and name_key(r.get("company", ""), r.get("role", "")) == n and not (u and ru and host(u) == host(ru)):
             return r
     return None
 

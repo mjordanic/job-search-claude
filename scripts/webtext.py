@@ -9,7 +9,7 @@ import re
 from html import unescape
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 USER_AGENT = "job-search-claude/1.0 (+https://github.com/mjordanic/job-search-claude)"
 TIMEOUT = 30
@@ -20,13 +20,23 @@ def is_linkedin(url: str) -> bool:
     return host in ("linkedin.com", "lnkd.in") or host.endswith(".linkedin.com")
 
 
-def fetch(url: str) -> bytes:
+def check_url(url: str) -> None:
     if not url.lower().startswith(("http://", "https://")):
         raise ValueError(f"not an http(s) URL: {url}")
     if is_linkedin(url):
         raise ValueError("refusing to fetch LinkedIn (CLAUDE.md: never access linkedin.com)")
+
+
+class _CheckedRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        check_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def fetch(url: str) -> bytes:
+    check_url(url)
     req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json, text/html;q=0.9, */*;q=0.5"})
-    with urlopen(req, timeout=TIMEOUT) as resp:  # noqa: S310 (http(s) checked above)
+    with build_opener(_CheckedRedirect).open(req, timeout=TIMEOUT) as resp:  # noqa: S310 (http(s) checked)
         return resp.read()
 
 
@@ -47,7 +57,9 @@ class _Text(HTMLParser):
         self.skip = 0
 
     def handle_starttag(self, tag, attrs):
-        if tag in SKIP:
+        if tag == "body":
+            self.skip = 0
+        elif tag in SKIP:
             self.skip += 1
         elif tag in BLOCK:
             self.out.append("\n")

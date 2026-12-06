@@ -211,6 +211,20 @@ check "tracker: dedupe drops the known job" not_contains "$WORK/new.jsonl" "jobs
 check "tracker: dedupe keeps the new jobs" test "$(wc -l < "$WORK/new.jsonl")" -eq 3
 check "tracker: dedupe reads stdin and drops repeats" test "$(cat "$WORK/new.jsonl" "$WORK/new.jsonl" | "$TR" dedupe 2>/dev/null | wc -l)" -eq 3
 check "tracker: dedupe flags a bad line" exits 1 "$TR" dedupe <<< "not json"
+printf '%s\n' '{"company": "Acme", "role": "Software Engineer", "url": "https://job-boards.greenhouse.io/acme/jobs/1"}' \
+  '{"company": "Acme", "role": "Software Engineer", "url": "https://job-boards.greenhouse.io/acme/jobs/2"}' > "$WORK/same_title.jsonl"
+check "tracker: dedupe keeps same-title postings on one board (jobs/1 vs jobs/2)" \
+  test "$("$TR" dedupe "$WORK/same_title.jsonl" 2>/dev/null | wc -l)" -eq 2
+check "tracker: dedupe --url: same company + role, other posting on the same board is new" "$TR" dedupe \
+  --url https://job-boards.greenhouse.io/acme/jobs/1002 --company Acme --role "Senior AI Engineer"
+check "tracker: dedupe --url: same company + role on another host is known" exits 1 "$TR" dedupe \
+  --url https://acme.example.org/careers/senior-ai-engineer --company Acme --role "Senior AI Engineer"
+check "tracker: add refuses the same company + role on another host" exits 1 "$TR" add company=Acme \
+  "role=Senior AI Engineer" status=shortlisted url=https://acme.example.org/careers/senior-ai-engineer
+check "tracker: add accepts the same company + role as another posting on the same board" "$TR" add company=Acme \
+  "role=Senior AI Engineer" status=skipped url=https://job-boards.greenhouse.io/acme/jobs/1002
+check "tracker: add still refuses that posting's URL" exits 1 "$TR" add company=Acme \
+  "role=Senior AI Engineer" status=skipped url=https://job-boards.greenhouse.io/acme/jobs/1002
 check "tracker: no data/ is an error" fails "$NOID/scripts/tracker.py" show
 
 # ------------------------------------------------------------------ ats_jobs.py
@@ -265,6 +279,37 @@ check "snapshot: JavaScript page exits 2" exits 2 "$SA" https://example.org/js -
 check "snapshot: JavaScript page writes nothing" test ! -e "$WORK/js.md"
 check "snapshot: refuses LinkedIn" exits 2 "$SA" https://www.linkedin.com/jobs/view/1234567890/
 check "snapshot: refuses non-http URLs" exits 1 "$SA" file:///etc/hosts
+check "snapshot: body kept when </head> is missing" prints "- Airflow or similar" "$SA" https://example.org/de --html "$FX/ad_unclosed_head.html"
+"$SA" https://acme.example.org/jobs/2 --html "$FX/ad_jsonld_escaped.html" -o "$WORK/escaped.md" 2>/dev/null
+check "snapshot: entity-escaped JobPosting description becomes text" contains "$WORK/escaped.md" "- 5+ years of Python"
+check "snapshot: no literal tags from an escaped description" not_contains "$WORK/escaped.md" "<li>"
+
+# ------------------------------------------------------------------ webtext.fetch redirects
+redirect_to() {  # starts a local server that redirects to $1, then fetches it; exit 0 when fetch refuses
+  python3 - "$S/scripts" "$@" <<'PY'
+import sys, threading
+from urllib.error import HTTPError
+from http.server import BaseHTTPRequestHandler, HTTPServer
+sys.path.insert(0, sys.argv[1])
+from webtext import fetch
+target = sys.argv[2]
+class H(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(302); self.send_header("Location", target); self.end_headers()
+    def log_message(self, *a): pass
+srv = HTTPServer(("127.0.0.1", 0), H)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+try:
+    fetch(f"http://127.0.0.1:{srv.server_port}/job")
+except ValueError:
+    sys.exit(0)
+except HTTPError:
+    sys.exit(0 if sys.argv[3:] == ["or-http-error"] else 1)
+sys.exit(1)
+PY
+}
+check "webtext: fetch refuses a redirect to LinkedIn" redirect_to https://www.linkedin.com/jobs/view/1/
+check "webtext: fetch refuses a redirect to a non-http URL" redirect_to file:///etc/hosts or-http-error
 
 echo
 echo "$PASS passed, $FAIL failed"

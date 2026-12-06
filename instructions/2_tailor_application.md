@@ -20,10 +20,10 @@ scripts/new_application.sh "Company Name" "Short-Role" "Exact role title from th
 ## 2. Fill `notes.md` (do this before writing anything)
 - **Job ad snapshot:** ads disappear, so save a copy, but **don't retype the ad** (that
   costs as many output tokens as the ad is long). Save it as text with
-  `python3 scripts/snapshot_ad.py "<ad URL>" -o data/applications/<folder>/ad.md`. If it exits 2
-  because the page needs JavaScript, save the raw page instead with
+  `python3 scripts/snapshot_ad.py "<ad URL>" -o data/applications/<folder>/ad.md`. If it exits 1
+  (fetch failed, e.g. blocked) or 2 (the page needs JavaScript), save the raw page instead with
   `curl -fsSL "<ad URL>" -o data/applications/<folder>/ad.html` and write "ad.html saved, may
-  lack the ad text (JavaScript page)" in `notes.md`. If both fail, make sure no `ad.html` is
+  lack the ad text (<reason>)" in `notes.md`. If both fail, make sure no `ad.html` is
   left and write "not saved: <reason>" in `notes.md`. In `notes.md`, record the
   URL, the date, and the facts you need (the header lines, keyword map, questions below).
 - **Reading the ad and the research pages:** WebFetch with a precise question (what to return,

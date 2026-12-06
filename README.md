@@ -102,7 +102,7 @@ to run each one. They need only Python 3 (standard library) and can be run by ha
 
 | Script | What it does |
 |---|---|
-| `scripts/tracker.py` | `dedupe` drops jobs (JSONL) already in `applications.csv` (same URL or company + role); `add` / `set` write a row with checked fields and statuses; `show` prints one row or a compact table. Claude never has to read the whole tracker. |
+| `scripts/tracker.py` | `dedupe` drops jobs (JSONL) already in `applications.csv` (same URL, or same company + role unless both URLs are on the same host); `add` / `set` write a row with checked fields and statuses; `show` prints one row or a compact table. Claude never has to read the whole tracker. |
 | `scripts/ats_jobs.py` | Lists a company's open jobs from its public Greenhouse, Lever, Ashby or Workable board feed (`ashby:acme` or the board URL), filtered by title, remote and age, as JSONL. |
 | `scripts/hn_jobs.py` | Lists the posts of the latest HN "Who is hiring?" thread (HN Algolia API), filtered by REMOTE, region words and title, as JSONL. |
 | `scripts/snapshot_ad.py` | Saves a job ad as text to the application's `ad.md` (schema.org JobPosting data when the page has it). Exits 2 when the page needs JavaScript. Refuses LinkedIn. |
