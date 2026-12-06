@@ -88,9 +88,10 @@ new location or work mode) treat it as a new job. **You** also read each job's l
 `python3 scripts/alert_emails.py set <job_id> status=filtered notes="<reason>"`
 (`<job_id>` as `pending` prints it, e.g. `wellfound:acme-ml-engineer`).
 When the location line is not enough to decide, leave the job `new`; section 3 checks the real ad.
-That includes a job from an alert for remote jobs whose location line shows only a city or
-country (e.g. "London"): the board often shows the company's office there, not a work-mode
-rule, so leave it `new` and let the ad decide.
+That includes a job from a LinkedIn alert for remote jobs whose location line shows only a
+city or country (e.g. "London"): LinkedIn often shows the company's office there, not a
+work-mode rule, so leave it `new` and let the ad decide. Other boards differ: see their notes
+in section 6 (on Wellfound such a line means on-site).
 
 Check the ingested count against the email's subject or the subagent's reply once per run;
 do not open the email body for this (unless you read the email yourself because subagents
@@ -117,8 +118,12 @@ so no lookup is spent on them. `python3 scripts/alert_emails.py pending` lists t
 `new`. The lookups (steps 1–3 below) are reading work: give them to subagents on the cheapest
 model, a few jobs each, that return for each job the URL found (or none, or the several
 candidates) and the ad's location rules, apply channel and any sentence about the hard filters
-below, quoted. This session decides and records (step 4). Without subagents, do it yourself.
-For each job:
+below, quoted. Give each helper these reading rules too: an Ashby ad is read from
+`https://api.ashbyhq.com/posting-api/job-board/<slug>` (WebFetch, asking about the one job), as
+the ad page itself needs JavaScript; and `python3 scripts/ats_jobs.py <ats>:<slug>` (e.g.
+`ashby:acme`, `greenhouse:acme`) lists a found board's open jobs, which settles a match faster
+than searching (or run it yourself for a slug a helper found). This session decides and
+records (step 4). Without subagents, do it yourself. For each job:
 1. Web search, in this order, stopping when found:
    - `"<Company>" "<Title>" careers`
    - `"<Company>" "<Title>" site:jobs.ashbyhq.com OR site:boards.greenhouse.io OR site:jobs.lever.co OR site:apply.workable.com`
@@ -183,6 +188,10 @@ personal details.
   `<salary> • <equity> | <locations> | <years> of exp` (salary and equity are often missing),
   then badges ("Actively Hiring", "Promoted", stage), sometimes an "Our take" paragraph.
   Take the location from the part between the `|` signs; "Remote" appears there or in the title.
+- **A location without "Remote" (in it or in the title) is on-site** on Wellfound (unlike
+  LinkedIn's city-only lines, section 2): filter it on the list line against the profile's
+  regions and work mode, with no lookup. The reader gives such a line a `drop_reason` (e.g.
+  "Wellfound on-site: Bengaluru") when that place is outside the profile's regions.
 - **No job ids**: every link is a `links.wellfound.com` tracking redirect. Leave `job_id` out
   and never open or copy those links.
 - Many early-stage companies post only on Wellfound: `board_only`, reported as "in the

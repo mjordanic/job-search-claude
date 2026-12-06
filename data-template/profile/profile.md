@@ -75,6 +75,7 @@ URL, so step 1 lists them with `scripts/ats_jobs.py`.
 | Company type, stage & domain preference | 15 |
 | Seniority & compensation signals | 10 |
 
+- Deduct for employment type (e.g. employees only) only when the ad states it, never on a guess.
 - **Shortlist threshold: 65.** Jobs scoring at least this are `shortlisted`; the rest are `skipped`.
 - **Auto-prepare threshold: 75.** Scheduled runs prepare applications only for jobs scoring at least this.
 

@@ -43,7 +43,9 @@ on-site or hybrid stated outside what the profile allows; an intern or junior ti
 another level or kind of role the profile rules out (e.g. pure data-analyst or BI roles for
 an engineer); a title clearly unrelated to the target titles; a stated pay maximum below the
 profile's floor.
-Anything uncertain is kept. It appends every dropped line, with a `"drop_reason"` field, to
+Anything uncertain is kept. That includes a hybrid or on-site line naming a country or region
+that contains a city the profile allows (e.g. "France" when some days in Paris are allowed),
+with the office days not stated. It appends every dropped line, with a `"drop_reason"` field, to
 `data/shortlists/YYYY-MM-DD_dropped.jsonl` and replies with only the kept lines plus the drop
 counts by reason. You judge the kept lines (procedure step 2); the report gives the counts.
 Without subagents (e.g. Claude Desktop), apply the same rules yourself.
@@ -119,7 +121,9 @@ settings", if it gives one) unless the employer still lists the job.
    Remote limited to the US or to one European country, if the profile allows it: keep it and mark it
    `remote: <country> only (B2B)`, unless it hits a legal-reason hard filter (citizenship,
    clearance, export control, "no contractors / W-2 only", etc.). Score it like any other remote role.
-4. Score each with the rubric in `data/profile/profile.md`. Be honest; a 60 is fine.
+4. Score each with the rubric in `data/profile/profile.md`. Be honest; a 60 is fine. Deduct
+   for employment type (employees only, no contractors, W-2) only when the ad states it,
+   never on a guess from the company or the country.
 5. Quick company check (1–2 searches), only for jobs at or above the shortlist threshold: stage /
    funding, size, domain, anything alarming (layoffs, shutdown). Adjust the score if it changes
    the picture. Step 2 researches the company in full anyway.
