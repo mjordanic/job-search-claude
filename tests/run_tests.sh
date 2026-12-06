@@ -151,10 +151,10 @@ fi
 
 # ------------------------------------------------------------------ linkedin_alerts.py
 LA="$S/scripts/linkedin_alerts.py"
-printf 'Hello, this is not a job alert.\n' > "$WORK/empty.txt"
-check "linkedin: email with no jobs is recorded, exit 0 (E9)" "$LA" ingest "$WORK/empty.txt" --message-id msg-empty
+: > "$WORK/empty.jsonl"
+check "linkedin: email with no jobs is recorded, exit 0 (E9)" "$LA" ingest "$WORK/empty.jsonl" --message-id msg-empty
 check "linkedin: that email now reports seen (E9)" "$LA" seen msg-empty
-check "linkedin: no jobs and no message id is an error" fails "$LA" ingest "$WORK/empty.txt"
+check "linkedin: no jobs and no message id is an error" fails "$LA" ingest "$WORK/empty.jsonl"
 
 J="$WORK/msg-1.jsonl"
 cat > "$J" <<'EOF'
@@ -171,7 +171,9 @@ grep -v -e Broken -e 'not json' "$J" > "$J.fixed" && mv "$J.fixed" "$J"
 check "linkedin: rerun after fixing succeeds" "$LA" ingest "$J" --message-id msg-1
 check "linkedin: rerun does not duplicate jobs" test "$(grep -c '^1234567890,' "$S/data/linkedin/inbox.csv")" -eq 1
 check "linkedin: message recorded after the fix" "$LA" seen msg-1
-check "linkedin: not-remote job filtered" prints "Example Co" "$LA" show filtered
+check "linkedin: ingest does not judge location (Claude sets filtered)" prints "Example Co" "$LA" show new
+check "linkedin: set accepts filtered with a reason" "$LA" set 1234567891 status=filtered notes="on-site, not in a target city"
+check "linkedin: filtered row shown" prints "Example Co" "$LA" show filtered
 check "linkedin: set rejects unknown status (E9)" fails "$LA" set 1234567890 status=resolvd
 check "linkedin: set rejects unknown field" fails "$LA" set 1234567890 colour=red
 check "linkedin: set accepts a valid status" "$LA" set 1234567890 status=resolved external_url=https://jobs.example.org/1
