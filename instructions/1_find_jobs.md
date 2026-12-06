@@ -54,7 +54,8 @@ postings as text and ask only for what you need:
 1. Don't read `data/applications.csv` in full. Append the scripts' output (sources 2 and 3) to
    `data/shortlists/YYYY-MM-DD_candidates.jsonl` (`>>`) and drop the jobs already in the
    tracker (same URL, or same company + role unless both URLs are on the same host, e.g. one
-   board's postings of one title for different locations):
+   board's postings of one title for different locations; HN posts always match on company +
+   role):
    `python3 scripts/tracker.py dedupe data/shortlists/YYYY-MM-DD_candidates.jsonl`
    prints only the new ones. For a job found by hand,
    `python3 scripts/tracker.py dedupe --url <url> --company "<Company>" --role "<Role>"`
