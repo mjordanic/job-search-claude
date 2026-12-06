@@ -64,8 +64,8 @@ Read this file fully before doing anything in this folder.
   and the user fixes those links in Gmail before sending. So keep links plain in `email.md`,
   create the draft with the connector, and in every report list which drafts contain links
   they must fix. Before reporting a PDF, `email.md` or form as ready, run
-  `scripts/check_links.py` on the files that leave the computer (PDFs, `email.md`,
-  `answers.md`; not `notes.md`) and fix anything it finds.
+  `scripts/check_links.py` on the files that leave the computer (PDFs, which it checks via
+  their `.tex`; `email.md`, `answers.md`; not `notes.md`) and fix anything it finds.
 - **Never use `update_draft` on a draft with attachments**: it silently removes them. To change
   such a draft, delete it and create a new one with the same files (`instructions/3_draft_and_notify.md`).
 - **No template placeholders go out.** Before a draft, form or answer is reported as ready,
