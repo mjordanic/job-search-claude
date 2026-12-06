@@ -82,7 +82,9 @@ That includes a job from an alert for remote jobs whose location line shows only
 country (e.g. "London"): the board often shows the company's office there, not a work-mode
 rule, so leave it `new` and let the ad decide.
 
-Check the ingested list against the email once per run (count of jobs, companies).
+Check the ingested count against the email's subject or the subagent's reply once per run;
+do not open the email body for this (unless you read the email yourself because subagents
+are not available).
 
 What `ingest` does when something is off:
 - **No jobs in the email** (not an alert, or no job lines): it prints a WARNING, records the
