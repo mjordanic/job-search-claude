@@ -7,8 +7,8 @@ Read `data/profile/sources.md`: it lists where this user's jobs are and how to r
 source. Work through every row. Always:
 - **Alert emails** (every `alert email:` row): `instructions/1b_alert_emails.md` runs first, in
   its own session; this step does not read the emails. If 1b has not run today, say so in
-  the report and go on with what `data/alerts/` holds. 1b only finds each alert job on the employer's site. Its `resolved` jobs
-  (`python3 scripts/alert_emails.py show resolved`) join the candidate list below, with
+  the report and go on with what `data/alerts/` holds. 1b only finds each alert job on the
+  employer's site. Its `resolved` jobs (`python3 scripts/alert_emails.py show resolved`) join the candidate list below, with
   `source=<inbox source>-alert` (e.g. `linkedin-alert`), `url=<external_url>` and the board
   link, if any, in `notes`. This step scores, shortlists and records them like every other
   job (procedure steps 2–7).
