@@ -4,7 +4,7 @@
 - Job URL: 
 - Source (where found): 
 - Posted on: 
-- Remote rules: 
+- Work mode / location rules: 
 - Salary (if stated): 
 - Fit score: /100
 - Apply channel: email / ATS form / other: 
@@ -18,7 +18,7 @@
 ## Company research
 - Product & customers: 
 - Stage / funding / size: 
-- Tech stack: 
+- Tools and systems they use: 
 - Recent news: 
 - Values / phrases they repeat: 
 - Hiring manager / team (if public): 
