@@ -1,44 +1,38 @@
 # Step 1: Find jobs
 
-Goal: a short list of **remote** roles that fit `data/profile/profile.md`, scored and deduplicated.
+Goal: a short list of jobs that fit the profile (`data/profile/profile.md`), scored and deduplicated.
 
-## Sources (in this order)
-0. **LinkedIn job alerts in Gmail**: run `instructions/1b_linkedin_alerts.md` first. It only
-   finds each alert job off LinkedIn. Its `resolved` jobs
-   (`python3 scripts/linkedin_alerts.py show resolved`) join the candidate list below, with
-   `source=linkedin-alert`, `url=<external_url>` and the LinkedIn link in `notes`. This step
-   scores, shortlists and records them like every other job (procedure steps 2–7).
-1. **Remote job boards** (web search + WebFetch; the browser only if a page needs JavaScript,
-   see "Reading postings" below):
-   - https://remoteok.com (tags: ai, machine-learning, llm)
-   - https://weworkremotely.com (Programming / Data categories)
-   - https://wellfound.com/jobs (filter Remote + company stage; good for startups)
-   - https://www.workingnomads.com, https://remotive.com, https://euremotejobs.com
-   - https://jobs.ashbyhq.com, https://boards.greenhouse.io, https://jobs.lever.co: search
-     `site:jobs.ashbyhq.com "remote" "AI engineer"` etc. to find companies; then list each
-     company's open jobs with `scripts/ats_jobs.py` (below) instead of browsing its board.
-2. **Hacker News "Ask HN: Who is hiring?"**: latest monthly thread, with the script (one call
-   instead of reading hundreds of comments): `python3 scripts/hn_jobs.py`
-   It prints every post in full (link, date, text, links in the post).
-3. **Target companies** from the profile: if a company's jobs are on Greenhouse, Lever, Ashby or
-   Workable, list them with the script; check the other careers pages directly:
-   `python3 scripts/ats_jobs.py greenhouse:acme ashby:example-labs https://jobs.lever.co/example-co`
-   (a board is `ats:slug` or the board's URL. It prints every open job with the board's own
-   location, remote field and publish date. A board that fails is reported and the others
-   still print.)
+## Sources
+Read `data/profile/sources.md`: it lists where this user's jobs are and how to read each
+source. Work through every row. Always:
+- **Alert emails**: run `instructions/1b_linkedin_alerts.md` first. It only finds each alert
+  job off LinkedIn. Its `resolved` jobs (`python3 scripts/linkedin_alerts.py show resolved`)
+  join the candidate list below, with `source=linkedin-alert`, `url=<external_url>` and the
+  LinkedIn link in `notes`. This step scores, shortlists and records them like every other
+  job (procedure steps 2–7).
+- **LinkedIn**: never accessed directly. If the user pastes a LinkedIn link, take company +
+  title from their message and find the posting elsewhere (`1b_linkedin_alerts.md`, section 3).
+- **Scripts** named in `sources.md`: `scripts/ats_jobs.py` lists a company's open jobs from
+  its Greenhouse, Lever, Ashby or Workable board
+  (`python3 scripts/ats_jobs.py greenhouse:acme ashby:example-labs https://jobs.lever.co/example-co`;
+  a board that fails is reported and the others still print); `scripts/hn_jobs.py` prints
+  every post of the latest Hacker News "Who is hiring?" thread in full.
 
-   **The scripts fetch; you judge.** `hn_jobs.py` and `ats_jobs.py` do not filter by title,
-   age, remoteness or region. Their output is a candidate list: read it and judge each job against
-   the profile (title fit, remote and region rules, hard filters) as you would a job board
-   page, then open the posting itself for the ones that may fit (see "Reading postings").
-4. **LinkedIn**: never accessed directly. Alerts come via Gmail (source 0). If the user pastes a
-   LinkedIn link, take company + title from their message and find the posting elsewhere
-   (`1b_linkedin_alerts.md`, section 3).
+  **The scripts fetch; you judge.** `hn_jobs.py` and `ats_jobs.py` do not filter by title,
+  age, work mode or location. Their output is a candidate list: read it and judge each job
+  against the profile (title fit, work mode and location rules, hard filters) as you would a
+  job board page, then open the posting itself for the ones that may fit (see "Reading postings").
 
-Search terms: use the role titles in `data/profile/profile.md` combined with "remote" and
-"Europe", "EMEA", "worldwide", or "CET", and, if allowed, "remote US" / "United States" and
-single European countries (e.g. "remote UK", "remote Germany", "remote Netherlands")
-if `data/profile/profile.md` puts country-restricted remote roles in scope (B2B contracts).
+Search terms: build them from the profile's target titles, work mode and location (and the
+languages the ads may be written in). Include country-restricted remote roles only if
+`data/profile/profile.md` puts them in scope.
+
+### Setting up the sources (when `sources.md` is missing or has only its standard rows)
+Before searching, ask the user for their field, location and work mode (if the profile does
+not already say). Propose 8–15 sources that fit: national and field-specific boards, their
+alert emails, employers' careers pages, feeds. Try each once (does it answer? does it have a
+feed? is it alert-email only?), then write the table in `data/profile/sources.md` with the
+user: one row per source, how to read it, and notes (search terms, what worked).
 
 ## Target companies
 Listed in `data/profile/profile.md` ("Target companies"); check each careers page every run
@@ -55,7 +49,7 @@ postings as text and ask only for what you need:
   `get_page_text`, never with screenshots.
 
 ## Procedure
-1. Don't read `data/applications.csv` in full. Append the scripts' output (sources 2 and 3) to
+1. Don't read `data/applications.csv` in full. Append the scripts' output (`ats_jobs.py`, `hn_jobs.py`) to
    `data/shortlists/YYYY-MM-DD_candidates.jsonl` (`>>`) and drop the jobs seen before:
    `python3 scripts/tracker.py dedupe data/shortlists/YYYY-MM-DD_candidates.jsonl`
    It drops only a job whose URL is already in the tracker or in `data/seen.txt` (the URLs of
@@ -82,14 +76,14 @@ postings as text and ask only for what you need:
 
 ```markdown
 # Shortlist YYYY-MM-DD
-| # | Score | Company (stage) | Role | Remote | Salary | Apply via | Link |
+| # | Score | Company (stage) | Role | Work mode / location | Salary | Apply via | Link |
 |---|---|---|---|---|---|---|---|
 | 1 | 84 | Acme (Series A, health AI) | Senior AI Engineer | EU remote | €110–130k | Ashby form | url |
 
 ## 1. Acme: Senior AI Engineer (84)
 - Why it fits: … (map 3–5 requirements to concrete experience)
 - Gaps / risks: …
-- Remote rules: …
+- Work mode / location rules: …
 ```
 
 7. Append rows scoring at least the **shortlist threshold** in `data/profile/profile.md` to
@@ -109,4 +103,8 @@ postings as text and ask only for what you need:
    `python3 scripts/tracker.py seen data/shortlists/YYYY-MM-DD_judged.jsonl`
    (appends their URLs to `data/seen.txt`; delete that file to see every job again).
    Candidates you did not get to stay out of it and show up again next run.
-9. Report: the top 5 with score, one-line reason, and link.
+9. Report: the top 5 with score, one-line reason, and link. Then one line per source in
+   `sources.md`: new / shortlisted / failed (e.g. `remotive: 14 new, 2 shortlisted`); also
+   write these lines under `## Sources` at the end of `data/shortlists/YYYY-MM-DD.md`. A source
+   that failed or found nothing on this run and in the previous shortlist's `## Sources` is
+   named with a suggested replacement; change `sources.md` only when the user agrees.

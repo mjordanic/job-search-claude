@@ -17,6 +17,9 @@ scripts/new_application.sh "Company Name" "Short-Role" "Exact role title from th
   `data/profile/profile.md`. If any are still TODO there, the script says so and leaves
   `{{NAME}}`-style placeholders; ask the user for the values.
 
+Language: write the application in the ad's language when the profile lists that language
+as one to apply in ("Pipeline settings"); otherwise in English.
+
 ## 2. Fill `notes.md` (do this before writing anything)
 - **Job ad snapshot:** ads disappear, so save a copy, but **don't retype the ad** (that
   costs as many output tokens as the ad is long). Never curl a LinkedIn URL (find the ad on the
@@ -31,9 +34,9 @@ scripts/new_application.sh "Company Name" "Short-Role" "Exact role title from th
 - **Reading the ad and the research pages:** WebFetch with a precise question (what to return,
   which sentences to quote), as in step 1 "Reading postings"; the browser's `get_page_text`
   only for pages WebFetch cannot read; never screenshots.
-- **Company research** (4–8 searches/fetches): product, customers, stage & funding, team
-  size, tech stack (from ad, engineering blog, GitHub), recent news, culture/values phrases
-  they repeat, hiring manager name if public.
+- **Company research** (4–8 searches/fetches): product or services, customers, stage &
+  funding, team size, tools and systems they use (from the ad and the company's own pages),
+  recent news, culture/values phrases they repeat, hiring manager name if public.
 - **Keyword map:** table of every must-have and nice-to-have term in the ad, in the ad's
   exact wording → where in the CV it's evidenced → status (✅ evidenced / 🟡 adjacent / ❌ gap).
 - **Gaps:** every ❌ with a suggestion (address in cover letter, or accept).
@@ -41,30 +44,32 @@ scripts/new_application.sh "Company Name" "Short-Role" "Exact role title from th
 - **Questions in the ad:** list them verbatim.
 
 ## 3. Tailor the CV (`CV_<name>_CompanyName.tex`)
+Skip this section, and delete the copied CV, when the channel takes no CV (e.g. a form that
+asks only for a personal statement): put the effort into `answers.md` instead.
+
 For the expected style and depth, look at the latest earlier application in
 `data/applications/` (if any), not all of them. Change the copied CV with small edits (one
 section or bullet at a time); don't rewrite the whole file.
 
 ATS rules (keep the master's structure, which already follows them):
-- Single column, standard section names (Summary, Professional Experience, Selected Projects,
-  Education, Selected Publications, Skills), no tables/graphics/icons, `glyphtounicode` kept.
+- Single column; keep the master CV's own section names; no tables/graphics/icons,
+  `glyphtounicode` kept.
 - Header file comment: `% Tailored for: <Role>, <Company>`.
 - `pdftitle` and the headline under the name: echo the ad's role title / focus where truthful.
 - `pdfkeywords`: 15–25 terms from the keyword map (✅ and 🟡 only).
 - **Summary:** rewrite for this ad: lead with the 2–3 themes the ad cares most about, use its terms.
 - **Experience bullets:** reorder so the most relevant come first; rephrase with the ad's
   vocabulary where it describes the same real thing; prefix key bullets with a bold
-  theme label when helpful (e.g. `\textbf{Agentic systems:}`); drop or merge irrelevant bullets.
+  theme label when helpful (e.g. `\textbf{<theme from the ad>:}`); drop or merge irrelevant bullets.
 - **Titles, dates, employers:** never change them, except for title variants the profile
-  explicitly allows ("Tailoring rules" in `data/profile/profile.md`, e.g. "Founder & ML
-  Engineer" vs "ML Engineer" for your own company).
+  explicitly allows ("Tailoring rules" in `data/profile/profile.md`, e.g. "Founder & Consultant" vs
+  "Consultant" for your own company).
 - **Projects:** 3–4 most relevant, with longer descriptions for the top 1–2 (from `data/profile/projects.md`).
 - **Skills:** reorder categories and items so the ad's must-haves appear first, using the
-  ad's spelling (e.g. "PyTorch", "LLMOps", "RAG").
-- **Section order:** keep Summary → Experience first; Projects, Publications, Skills and
-  Education may be reordered (e.g. Publications higher for research roles, Skills before
-  Education for engineering roles).
-- Length: ≤ 2 pages A4. Every must-have term that the candidate genuinely has must appear at least once in plain text.
+  ad's spelling (e.g. the exact name of a tool, method or certificate).
+- **Section order:** keep the master's opening sections (e.g. Summary → Experience) first; the
+  later sections may be reordered so the ones this ad cares about most come earlier.
+- Length: the page limit in the profile's "Pipeline settings" (default ≤ 2 pages A4). Every must-have term that the candidate genuinely has must appear at least once in plain text.
 - **Truthfulness check:** diff against the master: every new claim must trace to the master,
   `projects.md` or `profile.md`. List anything you're unsure about in `notes.md`.
 
@@ -82,7 +87,7 @@ checked. Look at the PDF once (render page 1 to an image if you can).
 - `cover_letter_CompanyName.tex` from the template; ≤ 1 page, 3–4 short paragraphs:
   1. Why this company/role specifically (one concrete thing from research).
   2. Two or three proofs mapped to their top requirements (with numbers / links).
-  3. Address the main gap honestly, or remote/time-zone logistics if relevant.
+  3. Address the main gap honestly, or work mode / location / time-zone logistics if relevant.
   4. Short close.
 - No clichés ("I am writing to express my interest…", "passionate", "fast-paced").
 - Address the hiring manager by name only if published; else "Dear <Company> team".
@@ -115,7 +120,8 @@ only true facts. Mark any answer that needs their input with **TODO**.
 
 ## 7. Check, update tracker and report
 First delete the files the chosen channel does not use: `cover_letter_CompanyName.tex`
-(and its PDF) when section 4 did not apply, `answers.md` when section 6 did not apply. The
+(and its PDF) when section 4 did not apply, the copied CV when section 3 was skipped,
+`answers.md` when section 6 did not apply. The
 checks then run only on files that will be used. Run both and fix everything they report
 before calling it ready:
 ```bash

@@ -12,12 +12,12 @@ Dear {{COMPANY}} team,  <!-- or "Dear <Name>," if the hiring manager is publishe
 <!-- 1. One sentence: the role + one specific reason this company (from research). -->
 
 <!-- 2. Two or three sentences: the strongest evidence mapped to their top requirements,
-        with a link (live demo / repo) where it helps. -->
+        with a link (portfolio, demo, publication) where it helps. -->
 
-<!-- 3. One sentence: remote/time zone (from profile.md), availability. -->
+<!-- 3. One sentence: work mode / location or time zone (from profile.md) if relevant, availability. -->
 
-I've attached my CV<!-- and a cover letter -->. My projects and write-ups are at
-{{WEBSITE}}.
+I've attached my CV<!-- and a cover letter -->.<!-- Optional, only if the profile has a website:
+My projects and write-ups are at {{WEBSITE}}. -->
 
 Best regards,
 {{NAME}}

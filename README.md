@@ -1,13 +1,13 @@
 # Job search with Claude
 
 A file-based job application pipeline run by [Claude](https://claude.ai): Claude Code opened in
-this folder, or Claude Desktop with the folder connected. It finds remote jobs that fit your
-profile, scores them, tailors your LaTeX CV and cover letter to each ad, drafts application
+this folder, or Claude Desktop with the folder connected. It finds jobs that fit your
+profile in the sources you list, scores them, tailors your LaTeX CV and cover letter to each ad, drafts application
 emails in Gmail, and fills web application forms. **Nothing is sent or submitted without your
 explicit approval.**
 
-It is **tuned for a candidate based in Europe** looking for remote work, possibly as a B2B
-contractor; see [Who this is for](#who-this-is-for) for what that means and how to adapt it.
+It is meant for any field, location and work mode. So far it has been used by one person, from
+the EU, for remote tech roles; see [Who this is for](#who-this-is-for) for what that means.
 
 ```
 LinkedIn alert emails ─┐
@@ -20,7 +20,7 @@ Target companies ──────┘                                          
 | Step | Playbook | What Claude does |
 |---|---|---|
 | 1b | `instructions/1b_linkedin_alerts.md` | Reads LinkedIn job-alert **emails** (never linkedin.com) and finds each job on the company's own site |
-| 1 | `instructions/1_find_jobs.md` | Searches remote job boards, Hacker News "Who is hiring", ATS boards and your target companies; scores every job against your profile; writes a dated shortlist |
+| 1 | `instructions/1_find_jobs.md` | Searches the job sources you list in `data/profile/sources.md` (alert emails, boards, your target companies, web search); scores every job against your profile; writes a dated shortlist |
 | 2 | `instructions/2_tailor_application.md` | Researches the company, maps the ad's keywords to your CV, tailors the CV (ATS-friendly, ≤ 2 pages), writes a cover letter / email / answers, and lists your gaps honestly |
 | 3 | `instructions/3_draft_and_notify.md` | Creates a Gmail draft with the PDFs attached and sends you a summary |
 | 4 | `instructions/4_browser_forms.md` | Fills the web form in your browser and stops before Submit |
@@ -34,31 +34,26 @@ The rules Claude follows are in `CLAUDE.md`. The most important ones:
 - **No guessed email addresses**, and links are always plain (no tracking/redirect wrappers).
 
 ## Who this is for
-The pipeline itself (steps, tracker, tailoring, the approval rules) works for anyone, but
-several defaults assume an **EU-based candidate** who wants remote roles in Europe or worldwide,
-and may take US-only or single-country remote roles as a **B2B contractor** (through their own
-company or a contractor platform):
-- Step 1 searches with "Europe", "EMEA", "worldwide" and "CET", uses EU-focused boards
-  (e.g. euremotejobs.com), and filters Hacker News for EU/worldwide roles
-  (`instructions/1_find_jobs.md`).
-- `scripts/linkedin_alerts.py` sorts LinkedIn alert locations into `eu_ok`, `us_only` and
-  `unclear` (its `EU_WORDS` and `US_WORDS` lists) and keeps US-only remote jobs as
-  "in scope as B2B"; `instructions/1b_linkedin_alerts.md` says the same.
-- `instructions/2_tailor_application.md` (section 4b) and the profile's "Tailoring rules"
-  explain the B2B contractor setup to US or single-country employers.
-- The examples in `data-template/profile/` use EU work authorisation and CET hours.
-
-If that's you, fill in your profile and go. If not, adapt these before your first run:
-1. `data/profile/profile.md`: your location and time zone, work authorisation, which
-   country-restricted remote roles are in scope (and how), and your working hours.
-2. `instructions/1_find_jobs.md`: the region words in "Search terms", the job boards, and the
-   Hacker News filter.
-3. `scripts/linkedin_alerts.py`: `EU_WORDS` / `US_WORDS` and the `us_only` note in `cmd_ingest`,
-   and the matching lines in `instructions/1b_linkedin_alerts.md` (section 2, section 3 item 3,
-   "Tuning the alerts").
-4. `instructions/2_tailor_application.md` section 4b, if you won't work as a contractor.
-
-Keep such changes in your own private copy of the repo (see [Updating the pipeline](#updating-the-pipeline)).
+1. **Who has used it:** one person so far, looking for remote data science / AI roles from the
+   EU, as an employee or as a contractor for country-restricted roles. Other fields and
+   locations are supported by design and not yet proven in use.
+2. **What is field-neutral:** the profile, scoring, tailoring, drafts and forms.
+3. **What leans to tech:** the two bundled fetchers (`ats_jobs.py` reads four applicant-tracking
+   systems used mostly by tech employers; `hn_jobs.py` reads Hacker News), the first example
+   source set in `data-template/profile/sources.md`, and the setup (terminal, git, LaTeX CV,
+   macOS / Linux / WSL, Claude Code).
+4. **Sources are yours:** the pipeline reads what you list in `data/profile/sources.md`; on the
+   first search Claude helps you fill it in. Large general boards (Indeed, StepStone, Glassdoor,
+   LinkedIn) refuse automated reading; they reach the pipeline only through alert emails you
+   set up. Coverage is your alerts, employers' own pages, and boards that can be read.
+5. **Regional defaults:** two pages A4, English, EU examples; each can be changed in the
+   profile ("Pipeline settings"). The contractor route for country-restricted remote roles is
+   optional.
+6. **Weak fits:** applications that are long sign-in forms with a statement instead of a CV;
+   packs that need extra attachments (certificates: add them to the draft yourself); jobs that
+   are not posted online.
+7. **Email:** Gmail only.
+8. **Cost:** figures per step will be added here once they have been measured.
 
 ## Repository layout
 
@@ -82,7 +77,7 @@ job-search-claude/            ← this repo (public scaffold)
 │                               and fixtures/ only)
 ├── data-template/            ← blank skeleton copied to data/ by init_data.sh
 └── data/                     ← YOUR data: git-ignored here, its own private repo
-    ├── profile/              ← profile.md, application_answers.md, projects.md
+    ├── profile/              ← profile.md, sources.md, application_answers.md, projects.md
     ├── cv/CV_<name>.tex      ← your master CV (never edited per job)
     ├── templates/            ← optional personalised templates (override templates/)
     ├── applications.csv      ← tracker: one row per job
@@ -138,9 +133,13 @@ To add a remote later: `git -C data remote add origin <url> && git -C data push 
 Fill in every **TODO** in:
 - `data/profile/profile.md`: your identity and contact details (the email and cover-letter
   templates take your name, email, website, LinkedIn and location from there), target titles,
-  strongest themes, hard filters (remote rules, languages, clearance…), salary ask and floor,
+  strongest themes, hard filters (work mode and location, languages, licences…), salary ask and floor,
   working hours, target companies, scoring rubric and thresholds, and "Pipeline settings"
   (connected Gmail account, browser for forms).
+- `data/profile/sources.md`: where step 1 looks for jobs. Optional: if you leave it as it is,
+  Claude asks about your field, location and work mode on the first search and fills it in
+  with you. It ships two commented example sets ("remote tech roles, EU-based" and "on-site,
+  any field").
 - `data/profile/application_answers.md`: the standard answers forms ask for (contact
   details, work authorisation, notice period, salary…).
 - `data/profile/projects.md`: your portfolio projects, with short and long descriptions.
@@ -178,8 +177,8 @@ Note: the Gmail connector rewrites links in drafts into `google.com/url?q=…` r
 Fix those links in Gmail before you press Send; Claude lists the drafts that contain links.
 
 ### 6. Optional
-- **LinkedIn job alerts:** on LinkedIn, create daily email alerts for your titles with the
-  Remote filter. They must reach the Gmail account connected to Claude (forward them with a
+- **LinkedIn job alerts:** on LinkedIn, create daily email alerts for your titles, location
+  and work mode. They must reach the Gmail account connected to Claude (forward them with a
   Gmail filter if needed).
 - **Web forms:** install the [Claude in Chrome](https://claude.com/chrome) extension, ideally
   in a separate browser profile, and name it under "Pipeline settings" in your profile.

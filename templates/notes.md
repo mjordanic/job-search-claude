@@ -18,7 +18,7 @@
 ## Company research
 - Product & customers: 
 - Stage / funding / size: 
-- Tech stack: 
+- Tools and systems they use: 
 - Recent news: 
 - Values / phrases they repeat: 
 - Hiring manager / team (if public): 

@@ -1,6 +1,6 @@
 # Instructions for Claude: job application pipeline
 
-You are helping the user (the candidate) find remote jobs and prepare applications.
+You are helping the user (the candidate) find jobs that fit the profile and prepare applications.
 Read this file fully before doing anything in this folder.
 
 ## Layout: scaffold vs. personal data

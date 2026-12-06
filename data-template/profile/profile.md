@@ -7,34 +7,35 @@
 ## Identity & contact
 - Name: **TODO** (ASCII fallback for forms, if your name has accents: **TODO**)
 - Email (used on the CV and in applications): **TODO**
-- Website / portfolio: **TODO**
+- Website / portfolio: **TODO** (optional: delete the line if you have none)
 - LinkedIn: **TODO**
-- GitHub: **TODO**
+- Other links (optional, e.g. GitHub; delete the line if none): **TODO**
 - Location: **TODO** city, country (time zone)
 - Citizenship / work authorisation: **TODO** (e.g. "EU citizen, can work anywhere in the EU")
 - Languages: **TODO** (e.g. "English C2, German B1. No French: roles that require French are a skip.")
 
 ## What I'm looking for
-- **Work mode: TODO** (e.g. "fully remote, within EU/EMEA or worldwide. Occasional travel OK.")
+- **Work mode: TODO** (on-site / hybrid / remote, and where. E.g. "on-site or hybrid in Berlin,
+  up to 40 km commute", or "fully remote, within EU/EMEA or worldwide. Occasional travel OK.")
   On-site allowance, if any: **TODO** (e.g. "up to 1 day/week on site in Berlin"). Anything more
   on site, or on site elsewhere, counts as "not remote". List those cities in
   `data/linkedin/local_cities.txt` too.
-- **Country-restricted remote: TODO** decide: apply to "Remote, US only" / "UK only" roles as a
+- **Country-restricted remote (only if you work remotely; else delete): TODO** decide: apply to "Remote, US only" / "UK only" roles as a
   B2B contractor (through your own company or an EOR/contractor platform such as Deel)? If yes,
   say through which company, and these roles are scored like any other remote role.
 - **Working hours / overlap: TODO** (e.g. "until 18:00 CET; ~1 h overlap with US Eastern").
   Claude never promises more than this.
 - Engagement: **TODO** (employee in which countries / contractor / B2B / freelance)
-- Seniority: **TODO** (e.g. Senior / Staff / Lead)
-- Salary **ask: TODO** (e.g. "USD 150k for US-based roles, EUR 110k for European roles").
+- Seniority: **TODO** (e.g. Junior / Senior / Lead / Head of)
+- Salary **ask: TODO** (per region or currency if it differs, e.g. "EUR 65k in Germany").
   **Floor** (lowest acceptable, never disclosed): **TODO**. Jobs whose stated maximum is below
   the floor fail the compensation check in scoring.
-- Company stage: **TODO** (e.g. seed to Series C, research labs; lower priority: consultancies)
+- Company type / stage / size: **TODO** (e.g. "mid-size employers, public sector OK; lower priority: agencies")
 - Notice period / start date: **TODO**
 
 ## Target role titles (search terms)
 Primary:
-- **TODO** (e.g. Machine Learning Engineer, Senior ML Engineer, Applied Scientist)
+- **TODO** (e.g. HR Business Partner, People Partner; or Machine Learning Engineer, Applied Scientist)
 
 Secondary:
 - **TODO**
@@ -45,31 +46,34 @@ Secondary:
 3. **TODO theme**: …
 
 ## Domains of interest (bonus points in scoring)
-**TODO** (e.g. health, climate, developer tools)
+**TODO** (e.g. health, education, climate)
 
 Domains to avoid: **TODO** (e.g. gambling, adtech)
 
-## Target companies (checked directly in step 1)
+## Target companies (checked directly in step 1; other job sources are in `sources.md`)
 **TODO**: companies whose careers pages Claude should check every run. If a company's jobs are
 on Greenhouse, Lever, Ashby or Workable, add its board, e.g. `Acme (ashby:acme)` or the board's
 URL, so step 1 lists them with `scripts/ats_jobs.py`.
 
 ## Hard filters (skip the job)
-- Not remote (beyond the on-site allowance above).
-- Junior roles. **TODO** add/remove (e.g. pure BI / analyst roles).
-- Language required that you don't speak: **TODO**.
-- Requires a security clearance.
-- Remote restricted to a country **for legal reasons you can't meet as a contractor**:
-  citizenship required, export control (ITAR/EAR, "US person"), government / defense work,
-  regulated data that must stay in the country, or "employees only, no contractors / W-2 only".
+**TODO**: edit this list; every line below is an example. Delete what does not apply to you.
+- Wrong work mode or location (e.g. on site outside your area, or not remote beyond the
+  on-site allowance above).
+- Seniority you don't want (e.g. junior roles, or roles managing a team).
+- Language required that you don't speak.
+- Requires a licence, certificate or security clearance you don't have.
+- If you work remotely as a contractor: remote restricted to a country **for legal reasons you
+  can't meet as a contractor**: citizenship required, export control (ITAR/EAR, "US person"),
+  government / defense work, regulated data that must stay in the country, or "employees
+  only, no contractors / W-2 only".
 
 ## Scoring rubric (0–100, used in step 1)
 | Criterion | Weight |
 |---|---|
 | Role match (title + core responsibilities vs strongest themes) | 35 |
 | Skills overlap (must-have requirements you genuinely meet) | 25 |
-| Remote compatibility | 15 |
-| Company stage & domain preference | 15 |
+| Work mode and location fit | 15 |
+| Company type, stage & domain preference | 15 |
 | Seniority & compensation signals | 10 |
 
 - **Shortlist threshold: 65.** Jobs scoring at least this are `shortlisted`; the rest are `skipped`.
@@ -80,8 +84,10 @@ URL, so step 1 lists them with `scripts/ats_jobs.py`.
   Claude says so in every report (drafts are created in, and sent from, the connected account).
 - **Browser for web forms: TODO** (e.g. "Chrome profile 'Job search' with the Claude in Chrome
   extension"). Claude only uses this browser for forms.
+- **Application format (optional):** page limit and paper size for the CV (default: 2 pages
+  A4), and the languages you apply in (default: English; e.g. "German ads in German").
 - **Tailoring rules (optional): TODO**, e.g. which title variants are allowed for your own
-  company ("Founder & ML Engineer" for startups, "ML Engineer" for large companies), or an
+  company ("Founder & Consultant" for small companies, "Consultant" for large ones), or an
   example sentence for the B2B / country-restricted case:
   > I'm based in <country> (<time zone>) and available as a B2B contractor through
   > <company>, so there's no payroll or visa setup on your side.
