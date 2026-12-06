@@ -10,7 +10,7 @@ It is meant for any field, location and work mode. So far it has been used by on
 the EU, for remote tech roles; see [Who this is for](#who-this-is-for) for what that means.
 
 ```
-LinkedIn alert emails ─┐
+Job-alert emails ──────┐
 Job boards, HN, ATSs ──┼─► 1. find & score ─► 2. tailor CV/letter ─► 3. Gmail draft ─► you send
 Target companies ──────┘                                          └─► 4. fill web form ─► you submit
 ```
@@ -19,7 +19,7 @@ Target companies ──────┘                                          
 
 | Step | Playbook | What Claude does |
 |---|---|---|
-| 1b | `instructions/1b_linkedin_alerts.md` | Reads LinkedIn job-alert **emails** (never linkedin.com) and finds each job on the company's own site |
+| 1b | `instructions/1b_alert_emails.md` | Reads job-alert **emails** from the boards you list (LinkedIn, Wellfound, ...; never linkedin.com) and finds each job on the company's own site |
 | 1 | `instructions/1_find_jobs.md` | Searches the job sources you list in `data/profile/sources.md` (alert emails, boards, your target companies, web search); scores every job against your profile; writes a dated shortlist |
 | 2 | `instructions/2_tailor_application.md` | Researches the company, maps the ad's keywords to your CV, tailors the CV (ATS-friendly, ≤ 2 pages), writes a cover letter / email / answers, and lists your gaps honestly |
 | 3 | `instructions/3_draft_and_notify.md` | Creates a Gmail draft with the PDFs attached (never sends it) and sends you a summary |
@@ -67,7 +67,7 @@ job-search-claude/            ← this repo (public scaffold)
 │   ├── build_pdf.sh          ← .tex → PDF, cleans aux files, checks the text layer
 │   ├── check_links.py        ← fails on redirect/tracking-wrapped links (for a PDF it checks its .tex)
 │   ├── check_placeholders.py ← fails on template placeholders left in an application
-│   ├── linkedin_alerts.py    ← LinkedIn alert inbox (bookkeeping only, never contacts LinkedIn)
+│   ├── alert_emails.py       ← job-alert inbox (bookkeeping only, never contacts a job board)
 │   ├── tracker.py            ← dedupe / seen / add / set / show rows of applications.csv
 │   ├── ats_jobs.py           ← job lists from Greenhouse, Lever, Ashby, Workable boards
 │   ├── hn_jobs.py            ← job posts from HN "Ask HN: Who is hiring?"
@@ -84,7 +84,7 @@ job-search-claude/            ← this repo (public scaffold)
     ├── seen.txt              ← URLs of candidates judged in earlier runs (delete to see them all again)
     ├── applications/         ← one folder per application
     ├── shortlists/           ← one file per search run
-    └── linkedin/             ← alert inbox
+    └── alerts/               ← job-alert inbox
 ```
 
 Your personal data never touches this repo: `data/` is ignored by `.gitignore` and is a
@@ -169,15 +169,17 @@ edit them there; `new_application.sh` prefers those copies.
 ### 5. Connect Gmail
 Claude Code: add the Gmail connector (claude.ai → Settings → Connectors → Gmail, available
 in Claude Code when you're signed in with the same account). Claude Desktop: Settings →
-Connectors → Gmail. It's used to read LinkedIn alert emails and to create drafts.
+Connectors → Gmail. It's used to read job-alert emails and to create drafts.
 
 Note: the Gmail connector rewrites links in drafts into `google.com/url?q=…` redirects.
 Fix those links in Gmail before you press Send; Claude lists the drafts that contain links.
 
 ### 6. Optional
-- **LinkedIn job alerts:** on LinkedIn, create daily email alerts for your titles, location
-  and work mode. They must reach the Gmail account connected to Claude (forward them with a
-  Gmail filter if needed).
+- **Job-alert emails:** on each board you want (LinkedIn, Wellfound, Indeed, StepStone, ...),
+  create saved searches with daily email alerts for your titles, location and work mode. If
+  the board emails another address than the Gmail account connected to Claude, add a Gmail
+  filter there that forwards that board's sender to the connected account. Then add one row
+  per board to `data/profile/sources.md` (`alert email: from:<sender>`).
 - **Web forms:** install the [Claude in Chrome](https://claude.com/chrome) extension, ideally
   in a separate browser profile, and name it under "Pipeline settings" in your profile.
 - **Notifications:** scheduled tasks in Claude Desktop notify the Claude mobile app; a

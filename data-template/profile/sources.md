@@ -16,7 +16,8 @@
 | Target companies | `scripts/ats_jobs.py <board>` when `profile.md` names the board; otherwise the careers page | listed in `profile.md` |
 
 <!-- Row shapes you can add (copy, then edit):
-| <board> alerts | alert email: `from:<sender>` | you set up the saved search; forward it to the connected Gmail |
+| <board> alerts | alert email: `from:<sender>` (step 1b) | you set up the saved search; forward it to the connected Gmail |
+| Wellfound alerts | alert email: `from:team@hi.wellfound.com` (step 1b) | startups; saved searches on wellfound.com |
 | <board or feed name> | WebFetch <URL>; the browser if the page needs JavaScript; or a command | search terms, filters, what worked last time |
 | Hacker News "Who is hiring?" | `python3 scripts/hn_jobs.py` | tech roles only |
 -->
@@ -26,7 +27,8 @@
    see "Reading postings" below):
    - https://remoteok.com (tags: ai, machine-learning, llm)
    - https://weworkremotely.com (Programming / Data categories)
-   - https://wellfound.com/jobs (filter Remote + company stage; good for startups)
+   - Wellfound: alert emails only (`from:team@hi.wellfound.com`, step 1b); saved searches
+     Remote + company stage; good for startups
    - https://www.workingnomads.com, https://remotive.com, https://euremotejobs.com
    - https://jobs.ashbyhq.com, https://boards.greenhouse.io, https://jobs.lever.co: search
      `site:jobs.ashbyhq.com "remote" "AI engineer"` etc. to find companies; then list each
@@ -44,7 +46,7 @@
 As table rows:
 | remoteok | WebFetch https://remoteok.com (tags: ai, machine-learning, llm) | |
 | We Work Remotely | WebFetch https://weworkremotely.com (Programming / Data categories) | |
-| Wellfound | WebFetch https://wellfound.com/jobs; browser if it needs JavaScript | filter Remote + company stage; good for startups |
+| Wellfound alerts | alert email: `from:team@hi.wellfound.com` (step 1b) | saved searches: Remote + company stage; good for startups |
 | Working Nomads, Remotive, EU Remote Jobs | WebFetch https://www.workingnomads.com, https://remotive.com, https://euremotejobs.com | |
 | Ashby, Greenhouse, Lever boards | web search `site:jobs.ashbyhq.com "remote" "AI engineer"` etc. (also boards.greenhouse.io, jobs.lever.co) to find companies; then `scripts/ats_jobs.py` per company | |
 | Hacker News "Who is hiring?" | `python3 scripts/hn_jobs.py` (latest monthly thread, every post in full) | tech roles only |

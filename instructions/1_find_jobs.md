@@ -5,13 +5,14 @@ Goal: a short list of jobs that fit the profile (`data/profile/profile.md`), sco
 ## Sources
 Read `data/profile/sources.md`: it lists where this user's jobs are and how to read each
 source. Work through every row. Always:
-- **Alert emails**: run `instructions/1b_linkedin_alerts.md` first. It only finds each alert
-  job off LinkedIn. Its `resolved` jobs (`python3 scripts/linkedin_alerts.py show resolved`)
-  join the candidate list below, with `source=linkedin-alert`, `url=<external_url>` and the
-  LinkedIn link in `notes`. This step scores, shortlists and records them like every other
+- **Alert emails** (every `alert email:` row): run `instructions/1b_alert_emails.md` first.
+  It only finds each alert job on the employer's site. Its `resolved` jobs
+  (`python3 scripts/alert_emails.py show resolved`) join the candidate list below, with
+  `source=<inbox source>-alert` (e.g. `linkedin-alert`), `url=<external_url>` and the board
+  link, if any, in `notes`. This step scores, shortlists and records them like every other
   job (procedure steps 2–7).
 - **LinkedIn**: never accessed directly. If the user pastes a LinkedIn link, take company +
-  title from their message and find the posting elsewhere (`1b_linkedin_alerts.md`, section 3).
+  title from their message and find the posting elsewhere (`1b_alert_emails.md`, section 3).
 - **Scripts** named in `sources.md`: `scripts/ats_jobs.py` lists a company's open jobs from
   its Greenhouse, Lever, Ashby or Workable board
   (`python3 scripts/ats_jobs.py greenhouse:acme ashby:example-labs https://jobs.lever.co/example-co`;
@@ -96,9 +97,9 @@ postings as text and ask only for what you need:
    `python3 scripts/tracker.py add company="<Company>" role="<Role>" url=<url> source=<source> location_remote="<rules>" company_stage="<stage>" fit_score=<n> status=shortlisted notes="<one line>"`
    (it fills `id` and `date_found`, and refuses only a URL that is already in the tracker; if
    it warns about a row with the same company + role, check that it is not the same job).
-   For every LinkedIn alert job added here
+   For every alert-email job added here
    (shortlisted or skipped), set its inbox row to `promoted`:
-   `python3 scripts/linkedin_alerts.py set <job_id> status=promoted`.
+   `python3 scripts/alert_emails.py set <job_id> status=promoted`.
 8. Last, after the shortlist is written, remember the candidates you judged so the next run
    drops the ones you passed over. For each candidate you actually judged (opened, or
    dismissed from the line itself as clearly off-profile), write one line containing just

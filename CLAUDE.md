@@ -22,7 +22,7 @@ Read this file fully before doing anything in this folder.
 ## The pipeline
 | Step | Playbook | Output |
 |---|---|---|
-| 1b. LinkedIn alerts (every run, before 1) | `instructions/1b_linkedin_alerts.md` | `data/linkedin/inbox.csv`; jobs found off LinkedIn (`resolved`) are scored and added in step 1 |
+| 1b. Alert emails (every run, before 1) | `instructions/1b_alert_emails.md` | `data/alerts/inbox.csv`; jobs found on the employer's site (`resolved`) are scored and added in step 1 |
 | 1. Find jobs | `instructions/1_find_jobs.md` | `data/shortlists/YYYY-MM-DD.md`, new rows in `data/applications.csv` (status `shortlisted` or `skipped`) |
 | 2. Tailor application | `instructions/2_tailor_application.md` | `data/applications/YYYY-MM-DD_Company_Role/` with CV, (cover letter), email, (answers) |
 | 3. Draft & notify | `instructions/3_draft_and_notify.md` | Gmail draft, status `drafted`, notification to the user |

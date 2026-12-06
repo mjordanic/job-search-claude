@@ -9,7 +9,7 @@ test, **including your own data**:
 - no real names, email addresses, phone numbers, addresses or links to personal profiles;
 - no CV content, cover letters, application answers or salary figures;
 - no names of companies you applied to, and no tracker rows, shortlists or notes from `data/`;
-- no real LinkedIn alert emails or real job ids.
+- no real job-alert emails (LinkedIn, Wellfound, ...) or real job ids.
 
 Use synthetic examples instead: `Test Person`, `test@example.com`, `https://example.org`,
 companies like `Acme` or `Example Co`, and LinkedIn job ids like `1234567890`. Your own data
