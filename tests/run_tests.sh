@@ -225,6 +225,11 @@ check "tracker: add accepts the same company + role as another posting on the sa
   "role=Senior AI Engineer" status=skipped url=https://job-boards.greenhouse.io/acme/jobs/1002
 check "tracker: add still refuses that posting's URL" exits 1 "$TR" add company=Acme \
   "role=Senior AI Engineer" status=skipped url=https://job-boards.greenhouse.io/acme/jobs/1002
+"$TR" add company=Hooli "role=ML Engineer" status=skipped url=https://news.ycombinator.com/item?id=9001 >/dev/null 2>&1
+check "tracker: dedupe treats a monthly HN repost (new item id) as the same job" test -z "$(printf '%s\n' \
+  '{"company": "Hooli", "role": "ML Engineer", "url": "https://news.ycombinator.com/item?id=9500"}' | "$TR" dedupe 2>/dev/null)"
+check "tracker: add refuses a monthly HN repost (new item id)" exits 1 "$TR" add company=Hooli "role=ML Engineer" \
+  status=shortlisted url=https://news.ycombinator.com/item?id=9500
 check "tracker: no data/ is an error" fails "$NOID/scripts/tracker.py" show
 
 # ------------------------------------------------------------------ ats_jobs.py
@@ -277,7 +282,7 @@ check "snapshot: scripts, styles, nav, footer dropped" not_prints "tracking" "$S
 check "snapshot: footer dropped" not_prints "Cookie settings" "$SA" https://example.org/ml --html "$FX/ad_plain.html"
 check "snapshot: JavaScript page exits 2" exits 2 "$SA" https://example.org/js --html "$FX/ad_js.html" -o "$WORK/js.md"
 check "snapshot: JavaScript page writes nothing" test ! -e "$WORK/js.md"
-check "snapshot: refuses LinkedIn" exits 2 "$SA" https://www.linkedin.com/jobs/view/1234567890/
+check "snapshot: refuses LinkedIn (exit 3)" exits 3 "$SA" https://www.linkedin.com/jobs/view/1234567890/
 check "snapshot: refuses non-http URLs" exits 1 "$SA" file:///etc/hosts
 check "snapshot: body kept when </head> is missing" prints "- Airflow or similar" "$SA" https://example.org/de --html "$FX/ad_unclosed_head.html"
 "$SA" https://acme.example.org/jobs/2 --html "$FX/ad_jsonld_escaped.html" -o "$WORK/escaped.md" 2>/dev/null
@@ -285,31 +290,33 @@ check "snapshot: entity-escaped JobPosting description becomes text" contains "$
 check "snapshot: no literal tags from an escaped description" not_contains "$WORK/escaped.md" "<li>"
 
 # ------------------------------------------------------------------ webtext.fetch redirects
-redirect_to() {  # starts a local server that redirects to $1, then fetches it; exit 0 when fetch refuses
-  python3 - "$S/scripts" "$@" <<'PY'
-import sys, threading
-from urllib.error import HTTPError
+serve_redirect() {  # serve_redirect TARGET CMD...: runs CMD with $URL pointing to a local server redirecting to TARGET
+  python3 - "$@" <<'PY'
+import os, subprocess, sys, threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
-sys.path.insert(0, sys.argv[1])
-from webtext import fetch
-target = sys.argv[2]
+target, cmd = sys.argv[1], sys.argv[2:]
 class H(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(302); self.send_header("Location", target); self.end_headers()
     def log_message(self, *a): pass
 srv = HTTPServer(("127.0.0.1", 0), H)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-try:
-    fetch(f"http://127.0.0.1:{srv.server_port}/job")
-except ValueError:
-    sys.exit(0)
-except HTTPError:
-    sys.exit(0 if sys.argv[3:] == ["or-http-error"] else 1)
-sys.exit(1)
+url = f"http://127.0.0.1:{srv.server_port}/job"
+sys.exit(subprocess.run([c.replace("$URL", url) for c in cmd]).returncode)
 PY
 }
-check "webtext: fetch refuses a redirect to LinkedIn" redirect_to https://www.linkedin.com/jobs/view/1/
-check "webtext: fetch refuses a redirect to a non-http URL" redirect_to file:///etc/hosts or-http-error
+FETCH_REFUSES='import sys; sys.path.insert(0, sys.argv[1]); from webtext import fetch
+try: fetch(sys.argv[2])
+except ValueError: sys.exit(0)
+except Exception: sys.exit(1)
+sys.exit(1)'
+check "webtext: fetch refuses a redirect to LinkedIn" serve_redirect https://www.linkedin.com/jobs/view/1/ \
+  python3 -c "$FETCH_REFUSES" "$S/scripts" '$URL'
+check "webtext: fetch refuses a redirect to a non-http(s) URL urllib would follow" serve_redirect ftp://example.org/x \
+  python3 -c "$FETCH_REFUSES" "$S/scripts" '$URL'
+check "snapshot: ad redirecting to LinkedIn exits 3, writes nothing" exits 3 serve_redirect https://www.linkedin.com/jobs/view/1/ \
+  "$SA" '$URL' -o "$WORK/li.md"
+check "snapshot: nothing written for a LinkedIn redirect" test ! -e "$WORK/li.md"
 
 echo
 echo "$PASS passed, $FAIL failed"

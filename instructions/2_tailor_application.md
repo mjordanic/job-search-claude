@@ -24,7 +24,9 @@ scripts/new_application.sh "Company Name" "Short-Role" "Exact role title from th
   (fetch failed, e.g. blocked) or 2 (the page needs JavaScript), save the raw page instead with
   `curl -fsSL "<ad URL>" -o data/applications/<folder>/ad.html` and write "ad.html saved, may
   lack the ad text (<reason>)" in `notes.md`. If both fail, make sure no `ad.html` is
-  left and write "not saved: <reason>" in `notes.md`. In `notes.md`, record the
+  left and write "not saved: <reason>" in `notes.md`. If it exits 3 (LinkedIn URL, or the ad
+  redirects to LinkedIn), do not curl it: write "not saved: redirects to LinkedIn" in `notes.md`
+  and find the ad on the company's own site or ATS. In `notes.md`, record the
   URL, the date, and the facts you need (the header lines, keyword map, questions below).
 - **Reading the ad and the research pages:** WebFetch with a precise question (what to return,
   which sentences to quote), as in step 1 "Reading postings"; the browser's `get_page_text`

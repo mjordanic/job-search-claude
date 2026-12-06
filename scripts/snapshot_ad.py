@@ -9,7 +9,9 @@ Uses the page's schema.org JobPosting data when it has some (title, company, loc
 salary, description), otherwise the page's visible text. Writes Markdown to -o (or stdout).
 Exit 2, writing nothing, when the page has too little text (it probably needs JavaScript):
 then save the raw page to ad.html instead (instructions/2_tailor_application.md).
-Refuses to overwrite an existing file and refuses LinkedIn URLs.
+Exit 3, writing nothing, for a LinkedIn URL or an ad URL that redirects to LinkedIn: do not
+fetch it any other way; find the ad on the company's own site or ATS.
+Exit 1 when the fetch fails. Refuses to overwrite an existing file (exit 2).
 """
 from __future__ import annotations
 
@@ -23,7 +25,7 @@ from pathlib import Path
 from urllib.error import URLError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from webtext import fetch, html_to_text, is_linkedin  # noqa: E402
+from webtext import LinkedInRefused, fetch, html_to_text, is_linkedin  # noqa: E402
 
 MIN_CHARS = 400
 LD_JSON = re.compile(r'<script[^>]+type="application/ld\+json"[^>]*>(.*?)</script>', re.S | re.I)
@@ -115,12 +117,16 @@ def main(argv: list[str]) -> int:
     if is_linkedin(a.url):
         print("Refusing a LinkedIn URL (CLAUDE.md: never access linkedin.com). Find the ad on the "
               "company's own site or ATS.", file=sys.stderr)
-        return 2
+        return 3
     if a.output and Path(a.output).exists():
         print(f"{a.output} already exists; not overwriting it.", file=sys.stderr)
         return 2
     try:
         raw = Path(a.html).read_bytes() if a.html else fetch(a.url)
+    except LinkedInRefused as e:
+        print(f"Not saved: {a.url} redirects to LinkedIn ({e}). Find the ad on the company's own site or ATS.",
+              file=sys.stderr)
+        return 3
     except (ValueError, OSError, URLError) as e:
         print(f"FAILED to fetch {a.url}: {e}", file=sys.stderr)
         return 1

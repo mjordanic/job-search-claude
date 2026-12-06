@@ -20,11 +20,15 @@ def is_linkedin(url: str) -> bool:
     return host in ("linkedin.com", "lnkd.in") or host.endswith(".linkedin.com")
 
 
+class LinkedInRefused(ValueError):
+    pass
+
+
 def check_url(url: str) -> None:
     if not url.lower().startswith(("http://", "https://")):
         raise ValueError(f"not an http(s) URL: {url}")
     if is_linkedin(url):
-        raise ValueError("refusing to fetch LinkedIn (CLAUDE.md: never access linkedin.com)")
+        raise LinkedInRefused(f"refusing to fetch LinkedIn {url} (CLAUDE.md: never access linkedin.com)")
 
 
 class _CheckedRedirect(HTTPRedirectHandler):

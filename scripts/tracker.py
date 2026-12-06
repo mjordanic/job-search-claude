@@ -7,7 +7,10 @@ Commands
                       known when its URL (ignoring http/https, www., a trailing /, #fragment and
                       utm_ parameters) is already in a row, or its company + role (ignoring case and
                       punctuation) is, unless both URLs are on the same host: different
-                      postings on one job board (e.g. one per location) are different jobs. The count of dropped jobs goes to stderr.
+                      postings on one job board (e.g. one per location) are different jobs.
+                      Hacker News posts (news.ycombinator.com) always match on company + role,
+                      since each month's thread reposts the same job under a new item.
+                      The count of dropped jobs goes to stderr.
   dedupe --url URL [--company C --role R]
                       check one job: exit 1 and print the matching row if it is known, else exit 0.
   add key=value ...   append one row. company, role and status are required; id (next number)
@@ -68,13 +71,17 @@ def host(key: str) -> str:
     return re.split(r"[/?]", key, maxsplit=1)[0]
 
 
+def separate_postings(u: str, ru: str) -> bool:
+    return bool(u and ru) and host(u) == host(ru) != "news.ycombinator.com"
+
+
 def find(rows: list[dict], url: str = "", company: str = "", role: str = "") -> dict | None:
     u, n = url_key(url), name_key(company, role)
     for r in rows:
         ru = url_key(r.get("url", ""))
         if u and ru == u:
             return r
-        if n and name_key(r.get("company", ""), r.get("role", "")) == n and not (u and ru and host(u) == host(ru)):
+        if n and name_key(r.get("company", ""), r.get("role", "")) == n and not separate_postings(u, ru):
             return r
     return None
 
