@@ -59,13 +59,15 @@ postings as text and ask only for what you need:
    `data/shortlists/YYYY-MM-DD_candidates.jsonl` (`>>`) and drop the jobs seen before:
    `python3 scripts/tracker.py dedupe data/shortlists/YYYY-MM-DD_candidates.jsonl`
    It drops only a job whose URL is already in the tracker or in `data/seen.txt` (the URLs of
-   earlier runs' candidates, step 8). A job with the same company + role as a tracker row but a
-   different URL (another location's posting, a monthly HN repost) is kept with a `"known"`
-   note naming that row, e.g. `"known": "id 12 skipped: US only"`: judge whether it is the same
-   job or one worth a new row. For a job found by hand,
+   candidates judged in earlier runs, step 8). A job with the same company + role as a tracker
+   row but a different URL (e.g. another location's posting) is kept with a `"known"` note
+   naming that row, e.g. `"known": "id 12 skipped: US only"`: judge whether it is the same job
+   or one worth a new row. HN lines carry no company or role, so they never get that note: for
+   each HN post you consider, and for a job found by hand, run
    `python3 scripts/tracker.py dedupe --url <url> --company "<Company>" --role "<Role>"`
-   (exit 1 if its URL is already known; exit 0 otherwise, naming any row with the same
-   company + role).
+   with company and role taken from the post's first line (exit 1 if its URL is already known;
+   exit 0 otherwise, naming any row with the same company + role). That is how a monthly HN
+   repost (new item id) is recognised.
 2. Collect 20–40 new candidate postings. For each, read the posting itself (not just the board
    snippet or the script's line; see "Reading postings") and extract: company, role, URL, location/remote rules, posting date,
    must-have requirements, nice-to-haves, salary (if given), apply channel (email / ATS / form).
@@ -99,8 +101,11 @@ postings as text and ask only for what you need:
    For every LinkedIn alert job added here
    (shortlisted or skipped), set its inbox row to `promoted`:
    `python3 scripts/linkedin_alerts.py set <job_id> status=promoted`.
-8. Last, after the shortlist is written, remember this run's candidates so the next run drops
-   the ones you passed over:
-   `python3 scripts/tracker.py seen data/shortlists/YYYY-MM-DD_candidates.jsonl`
+8. Last, after the shortlist is written, remember the candidates you judged so the next run
+   drops the ones you passed over. Copy the candidate lines you actually judged (opened, or
+   dismissed from the line itself as clearly off-profile) to
+   `data/shortlists/YYYY-MM-DD_judged.jsonl`, then run
+   `python3 scripts/tracker.py seen data/shortlists/YYYY-MM-DD_judged.jsonl`
    (appends their URLs to `data/seen.txt`; delete that file to see every job again).
+   Candidates you did not get to stay out of it and show up again next run.
 9. Report: the top 5 with score, one-line reason, and link.

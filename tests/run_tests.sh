@@ -232,9 +232,12 @@ check "tracker: add warns about that match" prints "warning: same company + role
   sh -c '"$1" add company=Acme "role=Senior AI Engineer" status=skipped url=https://acme.example.org/careers/other 2>&1' _ "$TR"
 check "tracker: add still refuses that URL" exits 1 "$TR" add company=Acme \
   "role=Senior AI Engineer" status=skipped url=https://acme.example.org/careers/senior-ai-engineer
-"$TR" add company=Hooli "role=ML Engineer" status=skipped url=https://news.ycombinator.com/item?id=9001 >/dev/null 2>&1
-check "tracker: a monthly HN repost (new item id) is kept, with a note" prints '"known": "id ' \
-  sh -c 'printf "%s\n" "{\"company\": \"Hooli\", \"role\": \"ML Engineer\", \"url\": \"https://news.ycombinator.com/item?id=9500\"}" | "$1" dedupe' _ "$TR"
+HOOLI_ID=$("$TR" add company=Hooli "role=ML Engineer" status=skipped url=https://news.ycombinator.com/item?id=9001 2>/dev/null \
+  | sed -n 's/^added id \([0-9]*\):.*/\1/p')
+check "tracker: dedupe --url: a monthly HN repost (new item id) is new" "$TR" dedupe \
+  --url https://news.ycombinator.com/item?id=9500 --company Hooli --role "ML Engineer"
+check "tracker: dedupe --url names the earlier HN row" prints "same company + role as id $HOOLI_ID" "$TR" dedupe \
+  --url https://news.ycombinator.com/item?id=9500 --company Hooli --role "ML Engineer"
 # seen list: data/seen.txt
 printf '%s\n' '{"url": "https://news.ycombinator.com/item?id=9700"}' '{"url": "https://www.boards.example.org/j/7/?utm_source=x"}' \
   '{"url": ""}' > "$WORK/seen_run.jsonl"

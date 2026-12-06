@@ -12,7 +12,8 @@ Commands
   dedupe --url URL [--company C --role R]
                       check one job: exit 1 if its URL is in the tracker or data/seen.txt, else
                       exit 0 (and name any row with the same company + role).
-  seen FILE           append the URLs in FILE (candidates JSONL) to data/seen.txt, so later dedupe
+  seen FILE           append the URLs in FILE (JSONL of the candidates Claude judged, e.g.
+                      data/shortlists/YYYY-MM-DD_judged.jsonl) to data/seen.txt, so later dedupe
                       runs drop them. Delete data/seen.txt to see every job again.
   add key=value ...   append one row. company, role and status are required; id (next number)
                       and date_found (today) are filled in. Refuses only a URL that is already
