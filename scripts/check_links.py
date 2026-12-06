@@ -5,8 +5,10 @@ Usage:
   scripts/check_links.py [paths...]   # files or folders (.tex .md .txt .html .pdf ...);
                                       # default: data/applications/ data/cv/ data/profile/
   some_command | scripts/check_links.py -   # check text on stdin (e.g. a Gmail draft body)
-Exit code 1 if a wrapped link is found, 2 if a path does not exist or a PDF can't be read
-(PDFs need pypdf: pip install pypdf).
+A PDF is never read: the links in the .tex it was built from (same path, .tex) are checked
+instead, and the PDF must not be older than that .tex (rebuild it with scripts/build_pdf.sh).
+Exit code 1 if a wrapped link is found, 2 if a path does not exist, a PDF has no .tex next to
+it, or a PDF is older than its .tex.
 """
 import pathlib
 import re
@@ -27,22 +29,14 @@ class Unreadable(Exception):
     pass
 
 
-def pdf_uris(p):
-    try:
-        from pypdf import PdfReader
-    except ImportError:
-        raise Unreadable("pypdf is not installed (pip install pypdf); links inside PDFs can't be checked")
-    out = []
-    try:
-        for page in PdfReader(str(p)).pages:
-            for a in page.get("/Annots") or []:
-                uri = a.get_object().get("/A", {}).get("/URI")
-                if uri:
-                    out.append(str(uri))
-            out.append(page.extract_text() or "")
-    except Exception as e:  # damaged or encrypted PDF
-        raise Unreadable(f"can't read PDF: {e}")
-    return out
+def pdf_source(pdf):
+    """Return the .tex a PDF was built from, or raise Unreadable if it can't vouch for the PDF."""
+    tex = pdf.with_suffix(".tex")
+    if not tex.is_file():
+        raise Unreadable(f"no {tex.name} next to the PDF, so its links can't be checked")
+    if pdf.stat().st_mtime < tex.stat().st_mtime:
+        raise Unreadable(f"the PDF is older than {tex.name}; rebuild it with scripts/build_pdf.sh")
+    return tex
 
 
 def check(name, chunks):
@@ -61,6 +55,7 @@ def main(args):
         return check("stdin", [sys.stdin.read()]), 0
     paths = [pathlib.Path(a) for a in args] if args else DEFAULT_PATHS
     bad = errors = 0
+    seen = set()
     for root in paths:
         if not root.exists():
             print(f"ERROR: no such file or folder: {root}", file=sys.stderr)
@@ -70,11 +65,13 @@ def main(args):
         for f in files:
             if f.suffix.lower() == ".pdf":
                 try:
-                    bad += check(str(f), pdf_uris(f))
+                    f = pdf_source(f)
                 except Unreadable as e:
                     print(f"ERROR: {f}: {e}", file=sys.stderr)
                     errors += 1
-            elif f.suffix.lower() in TEXT:
+                    continue
+            if f.suffix.lower() in TEXT and f.resolve() not in seen:
+                seen.add(f.resolve())
                 bad += check(str(f), [f.read_text(errors="ignore")])
     return bad, errors
 

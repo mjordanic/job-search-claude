@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regression tests for scripts/. Synthetic data only; everything runs in a temporary copy of
 # the scaffold, so your own data/ is never read or touched.
-# Usage: tests/run_tests.sh        (needs bash, git, python3; pypdf and pdflatex are optional)
+# Usage: tests/run_tests.sh        (needs bash, git, python3; pdflatex is optional)
 set -uo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -129,25 +129,20 @@ check "check_links: the word click. not flagged" test "$(links 'Just click. Then
 check "check_links: missing path is an error (E5)" exits 2 "$CL" /nonexistent/x
 check "check_links: default paths do not depend on the working directory (E5)" \
   from_root "$CL"
-echo 'not really a pdf' > "$WORK/fake.pdf"
-BLOCK="$WORK/no_pypdf"; mkdir -p "$BLOCK"; echo 'raise ImportError("blocked by test")' > "$BLOCK/pypdf.py"
-check "check_links: PDF without pypdf fails closed (E4)" exits 2 env PYTHONPATH="$BLOCK" "$CL" "$WORK/fake.pdf"
-if python3 -c 'import pypdf' 2>/dev/null; then
-  python3 - "$WORK/wrapped.pdf" <<'EOF'
-import sys
-from pypdf import PdfWriter
-from pypdf.annotations import Link
-w = PdfWriter()
-w.add_blank_page(200, 200)
-w.add_annotation(0, Link(rect=(10, 10, 100, 30), url="https://www.google.com/url?q=https://a.example.org&ust=1"))
-with open(sys.argv[1], "wb") as f:
-    w.write(f)
-EOF
-  check "check_links: wrapped link annotation in a PDF flagged" exits 1 "$CL" "$WORK/wrapped.pdf"
-  check "check_links: damaged PDF is an error" exits 2 "$CL" "$WORK/fake.pdf"
-else
-  echo "skip - pypdf not installed: PDF link tests"
-fi
+# a PDF is never read: its .tex (same path) is checked, and the PDF must not be older
+mkdir -p "$WORK/pdfs"
+printf '\\href{https://github.com/example/repo}{repo}\n' > "$WORK/pdfs/ok.tex"
+printf '\\href{https://www.google.com/url?q=https://a.example.org&ust=1}{repo}\n' > "$WORK/pdfs/wrapped.tex"
+echo 'not really a pdf' > "$WORK/pdfs/ok.pdf"; cp "$WORK/pdfs/ok.pdf" "$WORK/pdfs/wrapped.pdf"
+echo 'no tex' > "$WORK/pdfs/orphan.pdf"
+touch -t 202001010000 "$WORK/pdfs/ok.tex" "$WORK/pdfs/wrapped.tex"   # PDFs are newer: fine
+check "check_links: PDF with clean .tex passes" exits 0 "$CL" "$WORK/pdfs/ok.pdf"
+check "check_links: PDF whose .tex has a wrapped link is flagged" exits 1 "$CL" "$WORK/pdfs/wrapped.pdf"
+check "check_links: PDF without its .tex is an error" exits 2 "$CL" "$WORK/pdfs/orphan.pdf"
+touch -t 209901010000 "$WORK/pdfs/ok.tex"   # .tex edited after the PDF was built
+check "check_links: PDF older than its .tex is an error" exits 2 "$CL" "$WORK/pdfs/ok.pdf"
+check "check_links: PDF and its .tex in a folder report a link once" \
+  test "$("$CL" "$WORK/pdfs/wrapped.pdf" "$WORK/pdfs/wrapped.tex" 2>&1 | grep -c 'google.com/url')" = 1
 
 # ------------------------------------------------------------------ linkedin_alerts.py
 LA="$S/scripts/linkedin_alerts.py"

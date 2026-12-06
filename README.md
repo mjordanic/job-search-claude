@@ -65,7 +65,7 @@ job-search-claude/            ← this repo (public scaffold)
 │   ├── init_data.sh          ← creates your private data/ folder
 │   ├── new_application.sh    ← new application folder from templates + master CV
 │   ├── build_pdf.sh          ← .tex → PDF, cleans aux files, checks the text layer
-│   ├── check_links.py        ← fails on redirect/tracking-wrapped links
+│   ├── check_links.py        ← fails on redirect/tracking-wrapped links (for a PDF it checks its .tex)
 │   ├── check_placeholders.py ← fails on template placeholders left in an application
 │   ├── linkedin_alerts.py    ← LinkedIn alert inbox (bookkeeping only, never contacts LinkedIn)
 │   ├── tracker.py            ← dedupe / seen / add / set / show rows of applications.csv
@@ -112,8 +112,7 @@ The scripts are bash and Python: use **macOS or Linux** (on Windows, use WSL).
   Ubuntu/Debian `sudo apt install texlive-latex-extra texlive-fonts-recommended lmodern`.
 - Poppler (`pdfinfo`, `pdftotext`), used to check the page count and the text layer of every
   PDF: macOS `brew install poppler`, Ubuntu/Debian `sudo apt install poppler-utils`.
-- Python 3.9+ and `pypdf` (required: `check_links.py` reads the links inside PDFs with it and
-  refuses to pass a PDF without it): `python3 -m pip install pypdf`.
+- Python 3.9+ (standard library only; nothing to `pip install`).
 - git, with your name and email set (`git config --global user.name …` / `user.email …`).
 
 ### 2. Clone and create your data folder

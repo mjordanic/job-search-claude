@@ -130,7 +130,8 @@ scripts/check_links.py data/applications/<folder>/*.pdf data/applications/<folde
   data/applications/<folder>/answers.md   # redirect/tracking-wrapped links; omit answers.md if deleted
 ```
 `check_links.py` runs only on what leaves the computer (PDFs, `email.md`, `answers.md`), not
-on `notes.md`.
+on `notes.md`. It never reads a PDF: it checks the `.tex` next to it and fails if the PDF is older
+than that `.tex` (rebuild with `scripts/build_pdf.sh`).
 A `TODO` that needs the candidate's input stays, and goes into the report instead.
 Set status `cv_ready` in `data/applications.csv`, fill `folder`, `apply_channel`, `contact`:
 `python3 scripts/tracker.py set <id> status=cv_ready folder=data/applications/<folder> apply_channel=<channel> contact="<contact>"`
