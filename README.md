@@ -211,7 +211,7 @@ shortlist, the tracker, the application folder), so nothing is lost.
 
 | Step | Model |
 |---|---|
-| 1b (read alert emails) | the cheapest (e.g. Haiku); 1b already reads each email with a cheap-model subagent where it can |
+| 1b (read alert emails) | the mid-tier one (e.g. Sonnet): it filters jobs and checks hard filters; only the subagent that reads each email runs on the cheapest (e.g. Haiku) |
 | 1 (judge lists, read ads, score) | the mid-tier one (e.g. Sonnet) |
 | 2 (tailor CV and letter) | the strongest (e.g. Opus): the writing and the "never invent" check matter most here |
 | 3 (Gmail drafts) and 4 (forms) | the mid-tier one |

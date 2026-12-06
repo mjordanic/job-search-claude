@@ -37,7 +37,8 @@ but were never processed), run once with `newer_than:7d` instead of `is:unread`.
 ## 2. Ingest each new email
 **Read each email in a subagent, not in this conversation.** An alert body is 85–90% tracking
 links (4–15k tokens per email), and whatever this conversation reads it re-reads on every later
-turn. Give each email (or a few at once) to a subagent on a cheap model (in Claude Code, the
+turn. This session runs on the mid-tier model (it filters jobs and checks hard filters); give
+each email (or a few at once) to a subagent on the cheapest model (in Claude Code, the
 Task/Agent tool with e.g. Haiku) with this job: read message `<message_id>` with `get_message`
 (plain text), write one compact line per job to `data/alerts/incoming/<message_id>.jsonl` as
 below, following this section and the sender's notes in section 6, and reply with only the

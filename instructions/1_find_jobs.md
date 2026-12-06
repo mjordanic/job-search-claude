@@ -55,8 +55,9 @@ says it may fit (procedure step 2):
 - **Ashby** job pages (`jobs.ashbyhq.com`) need JavaScript, so WebFetch gets no ad text. Use
   the board's public JSON instead: `scripts/ats_jobs.py ashby:<slug>` lists its jobs, and
   WebFetch on `https://api.ashbyhq.com/posting-api/job-board/<slug>` with a question about one
-  job (by title or URL) returns that job's `descriptionPlain`.
-- **Browser only when WebFetch gets no ad text** (other JavaScript-only pages): read it with
+  job (by title or URL) returns that job's `descriptionPlain`. If that reply has no text for
+  the job, read the Ashby job page in the browser as below.
+- **Browser only when WebFetch gets no ad text** (JavaScript-only pages): read it with
   `get_page_text`, never with screenshots.
 
 ## Posting age
