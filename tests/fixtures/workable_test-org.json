@@ -1,0 +1,3 @@
+{"name": "Test Org", "description": "", "jobs": [
+  {"title": "LLM Engineer", "shortcode": "ABC123", "telecommuting": true, "department": "R&D", "url": "https://apply.workable.com/j/ABC123", "published_on": "2020-03-01", "city": "Springfield", "country": "Exampleland", "locations": [{"city": "Springfield", "country": "Exampleland", "hidden": false}, {"city": "Hidden City", "country": "Nowhere", "hidden": true}]}
+]}

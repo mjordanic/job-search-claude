@@ -15,7 +15,8 @@ Read this file fully before doing anything in this folder.
 
 ## Always read first
 1. `data/profile/profile.md`: target roles, hard filters, preferences, pipeline settings.
-2. `data/applications.csv`: what has already been found or applied to (never duplicate).
+2. `data/applications.csv`: what has already been found or applied to (never duplicate); query
+   and update it with `scripts/tracker.py` instead of reading it whole.
 3. The playbook for the step you are asked to do, in `instructions/`.
 
 ## The pipeline

@@ -18,6 +18,7 @@ not_contains() { ! grep -qF -- "$2" "$1"; }
 exits()        { local want="$1"; shift; "$@" >/dev/null 2>&1; [ $? -eq "$want" ]; }  # exits N cmd...
 fails()        { ! "$@" >/dev/null 2>&1; }
 prints()       { local want="$1" out; shift; out="$("$@" 2>/dev/null)"; grep -qF -- "$want" <<< "$out"; }  # prints TEXT cmd...
+not_prints()   { local want="$1" out; shift; out="$("$@" 2>/dev/null)"; ! grep -qF -- "$want" <<< "$out"; }
 count()        { find "$1" -mindepth 1 -maxdepth 1 | wc -l; }
 from_root()    { (cd / && "$@"); }
 
@@ -176,6 +177,168 @@ check "linkedin: set rejects unknown field" fails "$LA" set 1234567890 colour=re
 check "linkedin: set accepts a valid status" "$LA" set 1234567890 status=resolved external_url=https://jobs.example.org/1
 check "linkedin: resolved row shown" prints "jobs.example.org/1" "$LA" show resolved
 check "linkedin: unpaired --message-id is an error, not ignored (E9)" fails "$LA" ingest "$J" --message-id
+
+# ------------------------------------------------------------------ tracker.py
+FX="$REPO/tests/fixtures"
+TR="$S/scripts/tracker.py"
+CSV="$S/data/applications.csv"
+check "tracker: add a row" "$TR" add company=Acme "role=Senior AI Engineer" status=shortlisted \
+  url=https://job-boards.greenhouse.io/acme/jobs/1001 fit_score=80 "notes=remote, EU; B2B ok"
+check "tracker: first id is 1, date_found filled" prints "date_found: $TODAY" "$TR" show 1
+check "tracker: comma in a value survives the CSV" prints "notes: remote, EU; B2B ok" "$TR" show 1
+check "tracker: add refuses the same URL (www., trailing /, utm_ ignored)" exits 1 "$TR" add company=Other \
+  role=Other status=shortlisted "url=https://www.job-boards.greenhouse.io/acme/jobs/1001/?utm_source=x"
+check "tracker: add refuses an unknown status" fails "$TR" add company=B role=C status=sent_maybe
+check "tracker: add refuses an unknown field" fails "$TR" add company=B role=C status=skipped colour=red
+check "tracker: add requires company, role, status" fails "$TR" add company=B status=skipped
+check "tracker: second id is 2" "$TR" add "company=Example Co" role=Analyst status=skipped "notes=junior"
+check "tracker: add with an empty id= gets the next id" prints "added id 3:" "$TR" add id= company=Gamma role=Tester \
+  status=skipped url=https://gamma.example.org/jobs/1
+check "tracker: set updates fields" "$TR" set 1 status=cv_ready folder=data/applications/x
+check "tracker: set result stored" prints "status: cv_ready" "$TR" show 1
+check "tracker: set refuses an unknown id" fails "$TR" set 99 status=sent
+check "tracker: set refuses an unknown status" fails "$TR" set 1 status=done
+check "tracker: set cannot change the id" fails "$TR" set 1 id=7
+check "tracker: show filters by status" prints "Example Co" "$TR" show --status skipped
+check "tracker: show --status hides other rows" not_prints "Acme" "$TR" show --status skipped
+check "tracker: header unchanged" test "$(head -n 1 "$CSV")" = "$(head -n 1 "$S/data-template/applications.csv")"
+check "tracker: dedupe --url known exits 1" exits 1 "$TR" dedupe --url http://job-boards.greenhouse.io/acme/jobs/1001#apply
+check "tracker: dedupe --url new exits 0" "$TR" dedupe --url https://job-boards.greenhouse.io/acme/jobs/1002
+check "tracker: dedupe --company needs --role" fails "$TR" dedupe --company Acme
+"$S/scripts/ats_jobs.py" greenhouse:acme --from-dir "$FX" > "$WORK/candidates.jsonl" 2>/dev/null
+"$TR" dedupe "$WORK/candidates.jsonl" > "$WORK/new.jsonl" 2>/dev/null
+check "tracker: dedupe drops the known job" not_contains "$WORK/new.jsonl" "jobs/1001"
+check "tracker: dedupe keeps the new jobs" test "$(wc -l < "$WORK/new.jsonl")" -eq 3
+check "tracker: dedupe reads stdin and drops repeats" test "$(cat "$WORK/new.jsonl" "$WORK/new.jsonl" | "$TR" dedupe 2>/dev/null | wc -l)" -eq 3
+check "tracker: dedupe flags a bad line" exits 1 "$TR" dedupe <<< "not json"
+check "tracker: dedupe stderr counts" prints "3 new, 1 already in the tracker, 0 seen before, 0 repeated" \
+  sh -c '"$1" dedupe "$2" 2>&1 >/dev/null' _ "$TR" "$WORK/candidates.jsonl"
+printf '%s\n' '{"company": "Acme", "role": "Software Engineer", "url": "https://job-boards.greenhouse.io/acme/jobs/1"}' \
+  '{"company": "Acme", "role": "Software Engineer", "url": "https://job-boards.greenhouse.io/acme/jobs/2"}' > "$WORK/same_title.jsonl"
+check "tracker: dedupe keeps same-title postings with different URLs" \
+  test "$("$TR" dedupe "$WORK/same_title.jsonl" 2>/dev/null | wc -l)" -eq 2
+# company + role never drops or refuses: the job stays, with a note naming the row
+"$TR" set 2 "notes=US only" >/dev/null 2>&1
+printf '%s\n' '{"company": "EXAMPLE CO", "role": "analyst", "url": "https://example.org/careers/analyst-eu"}' > "$WORK/similar.jsonl"
+check "tracker: dedupe keeps a company + role match" test "$("$TR" dedupe "$WORK/similar.jsonl" 2>/dev/null | wc -l)" -eq 1
+check "tracker: dedupe notes the matching row" prints '"known": "id 2 skipped: US only"' "$TR" dedupe "$WORK/similar.jsonl"
+check "tracker: dedupe --url: company + role match on another URL is new" "$TR" dedupe \
+  --url https://acme.example.org/careers/senior-ai-engineer --company Acme --role "Senior AI Engineer"
+check "tracker: dedupe --url names the company + role match" prints "same company + role as id 1" "$TR" dedupe \
+  --url https://acme.example.org/careers/senior-ai-engineer --company Acme --role "Senior AI Engineer"
+check "tracker: add accepts a company + role match with another URL" "$TR" add company=ACME \
+  "role=senior ai-engineer" status=skipped url=https://acme.example.org/careers/senior-ai-engineer
+check "tracker: add warns about that match" prints "warning: same company + role as id 1" \
+  sh -c '"$1" add company=Acme "role=Senior AI Engineer" status=skipped url=https://acme.example.org/careers/other 2>&1' _ "$TR"
+check "tracker: add still refuses that URL" exits 1 "$TR" add company=Acme \
+  "role=Senior AI Engineer" status=skipped url=https://acme.example.org/careers/senior-ai-engineer
+HOOLI_ID=$("$TR" add company=Hooli "role=ML Engineer" status=skipped url=https://news.ycombinator.com/item?id=9001 2>/dev/null \
+  | sed -n 's/^added id \([0-9]*\):.*/\1/p')
+check "tracker: dedupe --url: a monthly HN repost (new item id) is new" "$TR" dedupe \
+  --url https://news.ycombinator.com/item?id=9500 --company Hooli --role "ML Engineer"
+check "tracker: dedupe --url names the earlier HN row" prints "same company + role as id $HOOLI_ID" "$TR" dedupe \
+  --url https://news.ycombinator.com/item?id=9500 --company Hooli --role "ML Engineer"
+# seen list: data/seen.txt
+printf '%s\n' '{"url": "https://news.ycombinator.com/item?id=9700"}' '{"url": "https://www.boards.example.org/j/7/?utm_source=x"}' \
+  '{"url": ""}' > "$WORK/seen_run.jsonl"
+check "tracker: dedupe keeps them before seen" test "$("$TR" dedupe "$WORK/seen_run.jsonl" 2>/dev/null | wc -l)" -eq 3
+check "tracker: seen appends the URLs" "$TR" seen "$WORK/seen_run.jsonl"
+check "tracker: seen.txt has the two URLs" test "$(wc -l < "$S/data/seen.txt")" -eq 2
+check "tracker: seen does not add a URL twice" sh -c '"$1" seen "$2" 2>/dev/null && test "$(wc -l < "$3")" -eq 2' _ \
+  "$TR" "$WORK/seen_run.jsonl" "$S/data/seen.txt"
+printf '%s\n' '{"url": "https://boards.example.org/j/7"}' '{"url": "https://boards.example.org/j/8"}' > "$WORK/next_run.jsonl"
+check "tracker: dedupe drops a seen URL (normalised)" test "$("$TR" dedupe "$WORK/next_run.jsonl" 2>/dev/null)" = '{"url": "https://boards.example.org/j/8"}'
+check "tracker: dedupe --url: a seen URL exits 1" exits 1 "$TR" dedupe --url https://boards.example.org/j/7
+check "tracker: seen flags a bad line" exits 1 "$TR" seen /dev/stdin <<< "not json"
+rm "$S/data/seen.txt"
+check "tracker: without seen.txt everything shows again" test "$("$TR" dedupe "$WORK/next_run.jsonl" 2>/dev/null | wc -l)" -eq 2
+# a row with more fields than the header is never rewritten
+cp "$CSV" "$WORK/csv.bak"
+printf '%s\n' '99,2020-01-01,Overflow Co,Role,,,,,,skipped,,,,,,,notes,EXTRA' >> "$CSV"
+check "tracker: set refuses to rewrite a file with an over-long row" exits 1 "$TR" set 1 status=sent
+check "tracker: the refusal names the row" prints "row id 99 (Overflow Co | Role)" \
+  sh -c '"$1" set 1 status=sent 2>&1' _ "$TR"
+check "tracker: add refuses too" fails "$TR" add company=New role=Role status=skipped
+check "tracker: the over-long row's extra field is not lost" contains "$CSV" "notes,EXTRA"
+cp "$WORK/csv.bak" "$CSV"
+check "tracker: no data/ is an error" fails "$NOID/scripts/tracker.py" show
+
+# ------------------------------------------------------------------ ats_jobs.py
+AJ="$S/scripts/ats_jobs.py"
+ats() { "$AJ" --from-dir "$FX" "$@" 2>/dev/null; }
+field() { python3 -c 'import json,sys; print("\n".join(str(json.loads(l)[sys.argv[1]]) for l in sys.stdin))' "$1"; }
+check "ats: greenhouse lists every job" test "$(ats greenhouse:acme | wc -l)" -eq 4
+check "ats: no title/remote filtering options" fails "$AJ" --from-dir "$FX" greenhouse:acme --remote
+check "ats: greenhouse remote is empty (board reports none)" test "$(ats greenhouse:acme | field remote | sort -u)" = ""
+check "ats: no department field" not_prints '"department"' ats greenhouse:acme
+check "ats: old jobs are listed too (no age filter)" prints "AI Engineer, Platform" ats greenhouse:acme
+check "ats: no --max-age option" fails "$AJ" --from-dir "$FX" greenhouse:acme --max-age 30
+check "ats: greenhouse first_published used as date" prints '"role": "Senior AI Engineer", "location": "Remote, Europe", "remote": "", "posted": "2020-03-01"' ats greenhouse:acme
+check "ats: lever board URL accepted" test "$(ats https://jobs.lever.co/example-co | wc -l)" -eq 3
+check "ats: lever all locations, workplaceType as reported, epoch-ms date" prints '"location": "Exampleland; Otherland", "remote": "remote", "posted": "2020-03-01", "url": "https://jobs.lever.co/example-co/aaaa-1111"' ats lever:example-co
+check "ats: no salary key when the board has none" not_prints '"salary"' ats greenhouse:acme
+check "ats: lever salary from salaryRange" prints '"url": "https://jobs.lever.co/example-co/bbbb-2222", "salary": "EUR 90000-110000 per-year-salary"' ats lever:example-co
+check "ats: lever salary falls back to salaryDescription" prints '"url": "https://jobs.lever.co/example-co/cccc-3333", "salary": "Competitive, 80k-95k EUR"' ats lever:example-co
+check "ats: a job with an impossible date is listed" prints "Prompt Engineer" ats greenhouse:bad-date workable:test-org
+check "ats: impossible date does not stop later boards" prints "LLM Engineer" ats greenhouse:bad-date workable:test-org
+check "ats: impossible date is not a failure" exits 0 "$AJ" --from-dir "$FX" greenhouse:bad-date workable:test-org
+check "ats: lever error payload fails" exits 1 "$AJ" --from-dir "$FX" lever:missing
+check "ats: ashby skips unlisted jobs" test "$(ats ashby:example-labs | wc -l)" -eq 1
+check "ats: ashby salary and secondary locations" prints '"location": "Exampleland; Otherland", "remote": "Remote", "posted": "2020-03-01", "url": "https://jobs.ashbyhq.com/example-labs/c1", "salary": "€90K – €110K"' ats https://jobs.ashbyhq.com/example-labs
+check "ats: workable company name, telecommuting, hidden location dropped" \
+  prints '"company": "Test Org", "role": "LLM Engineer", "location": "Springfield, Exampleland", "remote": "remote"' ats workable:test-org
+check "ats: a failed board gives exit 1, others still print" prints "LLM Engineer" "$AJ" --from-dir "$FX" workable:test-org greenhouse:nope
+check "ats: failed board exit code" exits 1 "$AJ" --from-dir "$FX" workable:test-org greenhouse:nope
+check "ats: unknown ATS is an error" exits 1 "$AJ" --from-dir "$FX" monster:acme
+
+# ------------------------------------------------------------------ hn_jobs.py
+HN="$S/scripts/hn_jobs.py"
+hn() { "$HN" --from-file "$FX/hn_thread.json" "$@" 2>/dev/null; }
+check "hn: every post with text (deleted skipped)" test "$(hn | wc -l)" -eq 4
+check "hn: no filtering options" fails "$HN" --from-file "$FX/hn_thread.json" --remote
+check "hn: posts that say no remote are kept too" prints "no remote" hn
+check "hn: no guessed company/role/remote fields" not_prints '"company"' hn
+check "hn: post URL and date" prints '"url": "https://news.ycombinator.com/item?id=9001", "posted": "2020-03-02"' hn
+check "hn: text starts with the post's first line" prints '"text": "Acme | Senior AI Engineer | REMOTE (Europe) | Full-time' hn
+check "hn: no header field" not_prints '"header"' hn
+check "hn: long posts are printed in full" prints 'END-OF-POST' hn
+check "hn: links unescaped" prints '"links": ["https://acme.example.org/jobs?id=1&src=hn"]' hn
+check "hn: no --chars option" fails "$HN" --from-file "$FX/hn_thread.json" --chars 10
+
+# ------------------------------------------------------------------ webtext.html_to_text
+H2T='import sys; sys.path.insert(0, sys.argv[1]); from webtext import html_to_text; print(html_to_text(sys.argv[2]))'
+check "webtext: body kept when </head> is missing" prints "Airflow or similar" \
+  python3 -c "$H2T" "$S/scripts" '<html><head><title>x</title><body><ul><li>Airflow or similar</li></ul></body></html>'
+check "webtext: scripts and styles dropped" not_prints "tracking" \
+  python3 -c "$H2T" "$S/scripts" '<p>Role</p><script>tracking()</script><style>.tracking{}</style>'
+
+# ------------------------------------------------------------------ webtext.fetch redirects
+serve_redirect() {  # serve_redirect TARGET CMD...: runs CMD with $URL pointing to a local server redirecting to TARGET
+  python3 - "$@" <<'PY'
+import os, subprocess, sys, threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+target, cmd = sys.argv[1], sys.argv[2:]
+class H(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(302); self.send_header("Location", target); self.end_headers()
+    def log_message(self, *a): pass
+srv = HTTPServer(("127.0.0.1", 0), H)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+url = f"http://127.0.0.1:{srv.server_port}/job"
+sys.exit(subprocess.run([c.replace("$URL", url) for c in cmd]).returncode)
+PY
+}
+FETCH_REFUSES='import sys; sys.path.insert(0, sys.argv[1]); from webtext import fetch
+try: fetch(sys.argv[2])
+except ValueError: sys.exit(0)
+except Exception: sys.exit(1)
+sys.exit(1)'
+check "webtext: fetch refuses a redirect to LinkedIn" serve_redirect https://www.linkedin.com/jobs/view/1/ \
+  python3 -c "$FETCH_REFUSES" "$S/scripts" '$URL'
+check "webtext: fetch refuses a redirect to a non-http(s) URL urllib would follow" serve_redirect ftp://example.org/x \
+  python3 -c "$FETCH_REFUSES" "$S/scripts" '$URL'
+check "webtext: fetch refuses LinkedIn" python3 -c "$FETCH_REFUSES" "$S/scripts" https://www.linkedin.com/jobs/view/1/
+check "webtext: fetch refuses non-http URLs" python3 -c "$FETCH_REFUSES" "$S/scripts" file:///etc/hosts
 
 echo
 echo "$PASS passed, $FAIL failed"

@@ -19,7 +19,8 @@ scripts/new_application.sh "Company Name" "Short-Role" "Exact role title from th
 
 ## 2. Fill `notes.md` (do this before writing anything)
 - **Job ad snapshot:** ads disappear, so save a copy, but **don't retype the ad** (that
-  costs as many output tokens as the ad is long). Save the page with
+  costs as many output tokens as the ad is long). Never curl a LinkedIn URL (find the ad on the
+  company's own site or ATS first, see step 1). Save the page with
   `curl -fsSL "<ad URL>" -o data/applications/<folder>/ad.html`. If curl fails, make sure no
   `ad.html` is left and write "not saved: <reason>" in `notes.md`. Otherwise check it without
   reading it into context: `grep -ciF -- '<word>' data/applications/<folder>/ad.html`, where
@@ -125,5 +126,8 @@ scripts/check_links.py data/applications/<folder>/*.pdf data/applications/<folde
 `check_links.py` runs only on what leaves the computer (PDFs, `email.md`, `answers.md`), not
 on `notes.md`.
 A `TODO` that needs the candidate's input stays, and goes into the report instead.
-Set status `cv_ready` in `data/applications.csv`, fill `folder`, `apply_channel`, `contact`.
+Set status `cv_ready` in `data/applications.csv`, fill `folder`, `apply_channel`, `contact`:
+`python3 scripts/tracker.py set <id> status=cv_ready folder=data/applications/<folder> apply_channel=<channel> contact="<contact>"`
+(find the id with `python3 scripts/tracker.py show --company "<Company>"`; for a job that is not
+in the tracker yet, `python3 scripts/tracker.py add …` first, as in step 1).
 Report: folder path, score, top 3 matched requirements, gaps, anything that needs their decision.

@@ -1,0 +1,5 @@
+[
+  {"id": "aaaa-1111", "text": "Machine Learning Engineer", "hostedUrl": "https://jobs.lever.co/example-co/aaaa-1111", "workplaceType": "remote", "createdAt": 1583020800000, "categories": {"team": "Engineering", "location": "Exampleland", "allLocations": ["Exampleland", "Otherland"]}},
+  {"id": "bbbb-2222", "text": "AI Engineer", "hostedUrl": "https://jobs.lever.co/example-co/bbbb-2222", "workplaceType": "onsite", "createdAt": 1583020800000, "categories": {"team": "Engineering", "location": "Springfield"}, "salaryRange": {"min": 90000, "max": 110000, "currency": "EUR", "interval": "per-year-salary"}},
+  {"id": "cccc-3333", "text": "Data Engineer", "hostedUrl": "https://jobs.lever.co/example-co/cccc-3333", "workplaceType": "remote", "createdAt": 1583020800000, "categories": {"team": "Data", "location": "Exampleland"}, "salaryDescription": "Competitive, 80k-95k EUR"}
+]
