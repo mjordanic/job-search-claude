@@ -76,7 +76,7 @@ job-search-claude/            ← this repo (public scaffold)
 │   ├── tracker.py            ← dedupe / add / set / show rows of applications.csv
 │   ├── ats_jobs.py           ← job lists from Greenhouse, Lever, Ashby, Workable boards
 │   ├── hn_jobs.py            ← job posts from HN "Ask HN: Who is hiring?"
-│   └── webtext.py            ← shared fetch / HTML-to-text helpers for the three above
+│   └── webtext.py            ← shared fetch / HTML-to-text helpers for ats_jobs and hn_jobs
 ├── templates/                ← generic notes/email/answers/cover-letter templates
 ├── tests/                    ← run_tests.sh: regression tests for scripts/ (synthetic data
 │                               and fixtures/ only)
