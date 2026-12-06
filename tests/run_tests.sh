@@ -244,9 +244,14 @@ AGE="$(python3 -c 'from datetime import date; print((date.today() - date(2010, 1
 check "ats: --max-age drops old jobs" not_prints "AI Engineer, Platform" ats greenhouse:acme --max-age "$AGE"
 check "ats: --max-age keeps jobs without a date" prints "ML Engineer" ats greenhouse:acme --max-age "$AGE"
 check "ats: greenhouse first_published used as date" prints '"role": "Senior AI Engineer", "location": "Remote, Europe", "remote": "", "posted": "2020-03-01"' ats greenhouse:acme
-check "ats: lever board URL accepted" test "$(ats https://jobs.lever.co/example-co | wc -l)" -eq 2
+check "ats: lever board URL accepted" test "$(ats https://jobs.lever.co/example-co | wc -l)" -eq 3
 check "ats: lever all locations, workplaceType as reported, epoch-ms date" prints '"location": "Exampleland; Otherland", "remote": "remote", "posted": "2020-03-01", "url": "https://jobs.lever.co/example-co/aaaa-1111"' ats lever:example-co
-check "ats: no salary key when the board has none" not_prints '"salary"' ats lever:example-co
+check "ats: no salary key when the board has none" not_prints '"salary"' ats greenhouse:acme
+check "ats: lever salary from salaryRange" prints '"url": "https://jobs.lever.co/example-co/bbbb-2222", "salary": "EUR 90000-110000 per-year-salary"' ats lever:example-co
+check "ats: lever salary falls back to salaryDescription" prints '"url": "https://jobs.lever.co/example-co/cccc-3333", "salary": "Competitive, 80k-95k EUR"' ats lever:example-co
+check "ats: --max-age keeps a job with an impossible date" prints "Prompt Engineer" ats greenhouse:bad-date workable:test-org --max-age "$AGE"
+check "ats: impossible date does not stop later boards" prints "LLM Engineer" ats greenhouse:bad-date workable:test-org --max-age "$AGE"
+check "ats: impossible date is not a failure" exits 0 "$AJ" --from-dir "$FX" greenhouse:bad-date workable:test-org --max-age "$AGE"
 check "ats: lever error payload fails" exits 1 "$AJ" --from-dir "$FX" lever:missing
 check "ats: ashby skips unlisted jobs" test "$(ats ashby:example-labs | wc -l)" -eq 1
 check "ats: ashby salary and secondary locations" prints '"location": "Exampleland; Otherland", "remote": "Remote", "posted": "2020-03-01", "url": "https://jobs.ashbyhq.com/example-labs/c1", "salary": "€90K – €110K"' ats https://jobs.ashbyhq.com/example-labs

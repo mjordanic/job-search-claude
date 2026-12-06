@@ -11,7 +11,7 @@ BOARD is ATS:slug, or the board's URL:
   workable:acme     https://apply.workable.com/acme
 
 Options
-  --max-age DAYS  drop jobs published more than DAYS ago (jobs without a date are kept)
+  --max-age DAYS  drop jobs published more than DAYS ago (jobs without a valid date are kept)
   --from-dir DIR  read saved feeds DIR/<ats>_<slug>.json instead of the network (tests)
 
 This is a fetcher, not a filter: it does not judge titles, remoteness or region. Claude reads
@@ -91,6 +91,14 @@ def greenhouse(data, slug):
                   j.get("first_published") or j.get("updated_at"), source="ats:greenhouse")
 
 
+def lever_salary(j) -> str:
+    r = j.get("salaryRange") or {}
+    span = "-".join(str(r[k]) for k in ("min", "max") if r.get(k) not in (None, ""))
+    if span:
+        return " ".join(x for x in (r.get("currency"), span, r.get("interval")) if x)
+    return (j.get("salaryDescriptionPlain") or j.get("salaryDescription") or "").strip()
+
+
 def lever(data, slug, source="ats:lever"):
     if not isinstance(data, list):  # e.g. {"ok": false, "error": "Document not found"}
         raise ValueError((data or {}).get("error") or "unexpected Lever response")
@@ -98,7 +106,7 @@ def lever(data, slug, source="ats:lever"):
         cat = j.get("categories") or {}
         locs = cat.get("allLocations") or ([cat["location"]] if cat.get("location") else [])
         yield job(slug, j.get("text"), j.get("hostedUrl"), "; ".join(locs),
-                  j.get("workplaceType", ""), j.get("createdAt"), source=source)
+                  j.get("workplaceType", ""), j.get("createdAt"), salary=lever_salary(j), source=source)
 
 
 def ashby(data, slug):
@@ -135,9 +143,12 @@ def load(ats: str, slug: str, from_dir: str):
 
 
 def keep(j: dict, a: argparse.Namespace, today: date) -> bool:
-    if a.max_age is not None and j["posted"]:
+    if a.max_age is None or not j["posted"]:
+        return True
+    try:
         return (today - date.fromisoformat(j["posted"])).days <= a.max_age
-    return True
+    except ValueError:
+        return True
 
 
 def main(argv: list[str]) -> int:
