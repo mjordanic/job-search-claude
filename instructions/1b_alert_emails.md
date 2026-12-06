@@ -40,10 +40,11 @@ links (4–15k tokens per email), and whatever this conversation reads it re-rea
 turn. This session runs on the mid-tier model (it filters jobs and checks hard filters); give
 each email (or a few at once) to a subagent on the cheapest model (in Claude Code, the
 Task/Agent tool with e.g. Haiku) with this job: read message `<message_id>` with `get_message`
-(plain text), write one compact line per job to `data/alerts/incoming/<message_id>.jsonl` as
-below, following this section and the sender's notes in section 6, and reply with only the
-number of jobs written and any line it was unsure of. The subagent never opens a link from the
-email. Then check the file's count against the email's subject or the subagent's reply. Where
+(plain text), write one compact line per job to `data/alerts/incoming/<message_id>.jsonl`,
+following only the line format below and the sender's notes in section 6, and reply
+with only the number of jobs written and any line it was unsure of. The subagent never opens a
+link from the email and does not run `ingest`, judge duplicates or set any status; this session
+does those. Then check the file's count against the email's subject or the subagent's reply. Where
 subagents are not available (e.g. Claude Desktop), read the email yourself, write the lines,
 and do not quote the body in your replies.
 
