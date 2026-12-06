@@ -22,6 +22,8 @@
 - **Country-restricted remote (only if you work remotely; else delete): TODO** decide: apply to "Remote, US only" / "UK only" roles as a
   B2B contractor (through your own company or an EOR/contractor platform such as Deel)? If yes,
   say through which company, and these roles are scored like any other remote role.
+- Remote roles open only to a list of countries that leaves yours out: **TODO** (apply as a
+  contractor and say so / ask me first / skip).
 - **Working hours / overlap: TODO** (e.g. "until 18:00 CET; ~1 h overlap with US Eastern").
   Claude never promises more than this.
 - Engagement: **TODO** (employee in which countries / contractor / B2B / freelance)

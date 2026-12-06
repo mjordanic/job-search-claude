@@ -29,10 +29,25 @@ Read this file fully before doing anything in this folder.
 | 4. Web forms (on request only) | `instructions/4_browser_forms.md` | Form filled and left open before Submit; the user checks it and clicks Submit |
 
 Run each step in its own session (or after `/clear`), 1b before 1: every turn re-reads the
-whole conversation, and the state is in files, so a new session loses nothing. When the user
-asks for several steps at once, do them in order and tell them to start a new session for the
-next step next time. Step 1 never searches or reads Gmail: if 1b has not run today, it tells
+whole conversation, and the state is in files, so a new session loses nothing. Two
+exceptions: step 3 may follow step 2 in the same session, and the session that tailors never
+opens the browser: forms go to a helper or a new session (`instructions/4_browser_forms.md`).
+Each job has one channel: an email job gets a Gmail draft and no form, a form job a form and
+no draft. When the user asks for several steps at once, do them in order and tell them to
+start a new session for the next step next time. Step 1 never searches or reads Gmail: if 1b has not run today, it tells
 the user to run 1b in a new session first.
+
+**Coordinating with helpers (Claude Code).** The user's own conversation, on the mid-tier
+model, can hand the steps to helpers (subagents) instead of doing them itself:
+- "Run a job search": step 1b, then step 1, each in its own helper on the model the README
+  gives for that step.
+- "Apply to <jobs>": tailoring helpers on the strongest model, 3–5 jobs each (several may run
+  side by side), each doing step 2 and, for email jobs, step 3, and listing its form jobs
+  instead of filling them. After each one reports, start the form helpers yourself, one form
+  at a time (step 4, "Who fills the form"): subagents can be configured so they cannot start
+  their own. A question a form helper returns goes to the tailoring helper that prepared the
+  job (`SendMessage`) to answer in `answers.md`; then send the same form helper back.
+Without subagents (Claude Desktop), the user opens a new conversation per batch of 3–5 jobs.
 
 ## Hard rules
 - **Claude never sends an email and never submits a form; the user always presses Send and

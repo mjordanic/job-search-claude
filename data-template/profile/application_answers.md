@@ -19,6 +19,7 @@ and lists them.
 | Work authorisation (home region) | **TODO** |
 | Work authorisation (other countries, optional) | **TODO** (answer truthfully; e.g. "Not authorised as an employee; works as a B2B contractor, so no sponsorship needed") |
 | Requires visa sponsorship | **TODO** |
+| Form asks which listed location you are applying for, and yours is not listed | **TODO** (e.g. leave it empty if optional; ask me if required) |
 | Notice period / earliest start | **TODO** |
 | Salary expectation (per region or currency) | **TODO** (one line per region if it differs) |
 | Salary floor | **TODO**: **never written in a form or email.** Only for deciding whether to apply. |
