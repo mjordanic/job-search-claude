@@ -102,9 +102,10 @@ postings as text and ask only for what you need:
    (shortlisted or skipped), set its inbox row to `promoted`:
    `python3 scripts/linkedin_alerts.py set <job_id> status=promoted`.
 8. Last, after the shortlist is written, remember the candidates you judged so the next run
-   drops the ones you passed over. Copy the candidate lines you actually judged (opened, or
-   dismissed from the line itself as clearly off-profile) to
-   `data/shortlists/YYYY-MM-DD_judged.jsonl`, then run
+   drops the ones you passed over. For each candidate you actually judged (opened, or
+   dismissed from the line itself as clearly off-profile), write one line containing just
+   `{"url": "<url>"}` to `data/shortlists/YYYY-MM-DD_judged.jsonl` (do not copy the whole
+   candidate line), then run
    `python3 scripts/tracker.py seen data/shortlists/YYYY-MM-DD_judged.jsonl`
    (appends their URLs to `data/seen.txt`; delete that file to see every job again).
    Candidates you did not get to stay out of it and show up again next run.
