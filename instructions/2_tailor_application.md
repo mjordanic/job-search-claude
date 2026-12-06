@@ -36,7 +36,9 @@ scripts/new_application.sh "Company Name" "Short-Role" "Exact role title from th
 - **Questions in the ad:** list them verbatim.
 
 ## 3. Tailor the CV (`CV_<name>_CompanyName.tex`)
-Look at earlier applications in `data/applications/` (if any) for the expected style and depth.
+For the expected style and depth, look at the latest earlier application in
+`data/applications/` (if any), not all of them. Change the copied CV with small edits (one
+section or bullet at a time); don't rewrite the whole file.
 
 ATS rules (keep the master's structure, which already follows them):
 - Single column, standard section names (Summary, Professional Experience, Selected Projects,
