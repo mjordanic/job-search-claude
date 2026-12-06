@@ -18,8 +18,9 @@ each job off the board. The senders are the `alert email: from:<sender>` rows of
   link copied out of an email.
 
 Files: `data/alerts/inbox.csv` (one row per job), `data/alerts/processed_messages.txt` (Gmail
-message ids already ingested). Tool: `scripts/alert_emails.py`. (An older `data/linkedin/`
-inbox is moved there and upgraded the first time the script runs.)
+message ids already ingested), `data/alerts/last_run.txt` (date of the last 1b run). Tool:
+`scripts/alert_emails.py`. (An older `data/linkedin/` inbox is moved there and upgraded the
+first time the script runs.)
 
 ## 1. Find new alert emails (Gmail connector)
 One query for every sender in `sources.md`: **unread** alerts only (sent directly or forwarded
