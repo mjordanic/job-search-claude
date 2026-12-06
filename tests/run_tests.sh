@@ -18,6 +18,7 @@ not_contains() { ! grep -qF -- "$2" "$1"; }
 exits()        { local want="$1"; shift; "$@" >/dev/null 2>&1; [ $? -eq "$want" ]; }  # exits N cmd...
 fails()        { ! "$@" >/dev/null 2>&1; }
 prints()       { local want="$1" out; shift; out="$("$@" 2>/dev/null)"; grep -qF -- "$want" <<< "$out"; }  # prints TEXT cmd...
+not_prints()   { local want="$1" out; shift; out="$("$@" 2>/dev/null)"; ! grep -qF -- "$want" <<< "$out"; }
 count()        { find "$1" -mindepth 1 -maxdepth 1 | wc -l; }
 from_root()    { (cd / && "$@"); }
 
@@ -176,6 +177,94 @@ check "linkedin: set rejects unknown field" fails "$LA" set 1234567890 colour=re
 check "linkedin: set accepts a valid status" "$LA" set 1234567890 status=resolved external_url=https://jobs.example.org/1
 check "linkedin: resolved row shown" prints "jobs.example.org/1" "$LA" show resolved
 check "linkedin: unpaired --message-id is an error, not ignored (E9)" fails "$LA" ingest "$J" --message-id
+
+# ------------------------------------------------------------------ tracker.py
+FX="$REPO/tests/fixtures"
+TR="$S/scripts/tracker.py"
+CSV="$S/data/applications.csv"
+check "tracker: add a row" "$TR" add company=Acme "role=Senior AI Engineer" status=shortlisted \
+  url=https://job-boards.greenhouse.io/acme/jobs/1001 fit_score=80 "notes=remote, EU; B2B ok"
+check "tracker: first id is 1, date_found filled" prints "date_found: $TODAY" "$TR" show 1
+check "tracker: comma in a value survives the CSV" prints "notes: remote, EU; B2B ok" "$TR" show 1
+check "tracker: add refuses the same URL (www., trailing /, utm_ ignored)" exits 1 "$TR" add company=Other \
+  role=Other status=shortlisted "url=https://www.job-boards.greenhouse.io/acme/jobs/1001/?utm_source=x"
+check "tracker: add refuses the same company + role (case, punctuation)" exits 1 "$TR" add company=ACME \
+  "role=senior ai-engineer" status=skipped
+check "tracker: add refuses an unknown status" fails "$TR" add company=B role=C status=sent_maybe
+check "tracker: add refuses an unknown field" fails "$TR" add company=B role=C status=skipped colour=red
+check "tracker: add requires company, role, status" fails "$TR" add company=B status=skipped
+check "tracker: second id is 2" "$TR" add "company=Example Co" role=Analyst status=skipped "notes=junior"
+check "tracker: set updates fields" "$TR" set 1 status=cv_ready folder=data/applications/x
+check "tracker: set result stored" prints "status: cv_ready" "$TR" show 1
+check "tracker: set refuses an unknown id" fails "$TR" set 99 status=sent
+check "tracker: set refuses an unknown status" fails "$TR" set 1 status=done
+check "tracker: set cannot change the id" fails "$TR" set 1 id=7
+check "tracker: show filters by status" prints "Example Co" "$TR" show --status skipped
+check "tracker: show --status hides other rows" not_prints "Acme" "$TR" show --status skipped
+check "tracker: header unchanged" test "$(head -n 1 "$CSV")" = "$(head -n 1 "$S/data-template/applications.csv")"
+check "tracker: dedupe --url known exits 1" exits 1 "$TR" dedupe --url http://job-boards.greenhouse.io/acme/jobs/1001#apply
+check "tracker: dedupe --url new exits 0" "$TR" dedupe --url https://job-boards.greenhouse.io/acme/jobs/1002
+check "tracker: dedupe --company needs --role" fails "$TR" dedupe --company Acme
+"$S/scripts/ats_jobs.py" greenhouse:acme --from-dir "$FX" > "$WORK/candidates.jsonl" 2>/dev/null
+"$TR" dedupe "$WORK/candidates.jsonl" > "$WORK/new.jsonl" 2>/dev/null
+check "tracker: dedupe drops the known job" not_contains "$WORK/new.jsonl" "jobs/1001"
+check "tracker: dedupe keeps the new jobs" test "$(wc -l < "$WORK/new.jsonl")" -eq 3
+check "tracker: dedupe reads stdin and drops repeats" test "$(cat "$WORK/new.jsonl" "$WORK/new.jsonl" | "$TR" dedupe 2>/dev/null | wc -l)" -eq 3
+check "tracker: dedupe flags a bad line" exits 1 "$TR" dedupe <<< "not json"
+check "tracker: no data/ is an error" fails "$NOID/scripts/tracker.py" show
+
+# ------------------------------------------------------------------ ats_jobs.py
+AJ="$S/scripts/ats_jobs.py"
+ats() { "$AJ" --from-dir "$FX" "$@" 2>/dev/null; }
+field() { python3 -c 'import json,sys; print("\n".join(str(json.loads(l)[sys.argv[1]]) for l in sys.stdin))' "$1"; }
+check "ats: greenhouse lists every job" test "$(ats greenhouse:acme | wc -l)" -eq 4
+check "ats: --title keeps matching titles (alternatives)" test "$(ats greenhouse:acme --title "ai engineer" --title "ml engineer" | wc -l)" -eq 3
+check "ats: --remote uses the location text" test "$(ats greenhouse:acme --remote | field role | tr '\n' '|')" = "Senior AI Engineer|Office Manager|AI Engineer, Platform|"
+AGE="$(python3 -c 'from datetime import date; print((date.today() - date(2010, 1, 1)).days)')"
+check "ats: --max-age drops old jobs" not_prints "AI Engineer, Platform" ats greenhouse:acme --max-age "$AGE"
+check "ats: --max-age keeps jobs without a date" prints "ML Engineer" ats greenhouse:acme --max-age "$AGE"
+check "ats: greenhouse first_published used as date" prints "2020-03-01" ats greenhouse:acme --title senior
+check "ats: lever board URL accepted" test "$(ats https://jobs.lever.co/example-co | wc -l)" -eq 2
+check "ats: lever workplaceType remote" test "$(ats lever:example-co --remote | field url)" = "https://jobs.lever.co/example-co/aaaa-1111"
+check "ats: lever all locations, epoch-ms date" prints '"location": "Exampleland; Otherland", "remote": true, "posted": "2020-03-01"' ats lever:example-co
+check "ats: lever error payload fails" exits 1 "$AJ" --from-dir "$FX" lever:missing
+check "ats: ashby skips unlisted jobs" test "$(ats ashby:example-labs | wc -l)" -eq 1
+check "ats: ashby salary and secondary locations" prints '"location": "Exampleland; Otherland", "remote": true, "posted": "2020-03-01", "salary": "€90K – €110K"' ats https://jobs.ashbyhq.com/example-labs
+check "ats: workable company name, telecommuting, hidden location dropped" \
+  prints '"company": "Test Org", "role": "LLM Engineer", "url": "https://apply.workable.com/j/ABC123", "location": "Springfield, Exampleland", "remote": true' ats workable:test-org
+check "ats: a failed board gives exit 1, others still print" prints "LLM Engineer" "$AJ" --from-dir "$FX" workable:test-org greenhouse:nope
+check "ats: failed board exit code" exits 1 "$AJ" --from-dir "$FX" workable:test-org greenhouse:nope
+check "ats: unknown ATS is an error" exits 1 "$AJ" --from-dir "$FX" monster:acme
+
+# ------------------------------------------------------------------ hn_jobs.py
+HN="$S/scripts/hn_jobs.py"
+hn() { "$HN" --from-file "$FX/hn_thread.json" "$@" 2>/dev/null; }
+check "hn: every post with text (deleted skipped)" test "$(hn | wc -l)" -eq 3
+check "hn: --remote drops 'no remote'" test "$(hn --remote | field company | tr '\n' '|')" = "Acme|Test Org|"
+check "hn: --include matches whole words" test "$(hn --remote --include Europe --include EMEA | field company)" = "Acme"
+check "hn: --title" test "$(hn --title pytorch | field company)" = "Test Org"
+check "hn: header, role, post URL" prints '"company": "Acme", "role": "Senior AI Engineer", "header": "Acme | Senior AI Engineer | REMOTE (Europe) | Full-time", "url": "https://news.ycombinator.com/item?id=9001"' hn
+check "hn: links unescaped" prints '"links": ["https://acme.example.org/jobs?id=1&src=hn"]' hn --include Europe
+check "hn: --chars cuts the excerpt" prints '"text": "Acme | Sen…"' hn --include Europe --chars 10
+
+# ------------------------------------------------------------------ snapshot_ad.py
+SA="$S/scripts/snapshot_ad.py"
+AD="$WORK/ad.md"
+check "snapshot: JobPosting data saved" "$SA" https://acme.example.org/jobs/1 --html "$FX/ad_jsonld.html" -o "$AD"
+check "snapshot: title" contains "$AD" "# Job ad: Senior AI Engineer"
+check "snapshot: URL and company" contains "$AD" "- Company: Acme"
+check "snapshot: remote eligibility" contains "$AD" "- Remote eligibility: Exampleland; Otherland"
+check "snapshot: salary" contains "$AD" "- Salary: EUR 90000–110000 YEAR"
+check "snapshot: list items kept" contains "$AD" "- Experience shipping LLM features to production"
+check "snapshot: HTML entities decoded" contains "$AD" "flexible hours & a yearly"
+check "snapshot: refuses to overwrite" exits 2 "$SA" https://acme.example.org/jobs/1 --html "$FX/ad_jsonld.html" -o "$AD"
+check "snapshot: page text without JobPosting" prints "SQL & dbt" "$SA" https://example.org/ml --html "$FX/ad_plain.html"
+check "snapshot: scripts, styles, nav, footer dropped" not_prints "tracking" "$SA" https://example.org/ml --html "$FX/ad_plain.html"
+check "snapshot: footer dropped" not_prints "Cookie settings" "$SA" https://example.org/ml --html "$FX/ad_plain.html"
+check "snapshot: JavaScript page exits 2" exits 2 "$SA" https://example.org/js --html "$FX/ad_js.html" -o "$WORK/js.md"
+check "snapshot: JavaScript page writes nothing" test ! -e "$WORK/js.md"
+check "snapshot: refuses LinkedIn" exits 2 "$SA" https://www.linkedin.com/jobs/view/1234567890/
+check "snapshot: refuses non-http URLs" exits 1 "$SA" file:///etc/hosts
 
 echo
 echo "$PASS passed, $FAIL failed"

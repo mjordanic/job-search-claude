@@ -50,7 +50,9 @@ Secondary:
 Domains to avoid: **TODO** (e.g. gambling, adtech)
 
 ## Target companies (checked directly in step 1)
-**TODO**: companies whose careers pages Claude should check every run.
+**TODO**: companies whose careers pages Claude should check every run. If a company's jobs are
+on Greenhouse, Lever, Ashby or Workable, add its board, e.g. `Acme (ashby:acme)` or the board's
+URL, so step 1 lists them with `scripts/ats_jobs.py`.
 
 ## Hard filters (skip the job)
 - Not remote (beyond the on-site allowance above).

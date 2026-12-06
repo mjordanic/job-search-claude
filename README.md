@@ -72,9 +72,15 @@ job-search-claude/            ← this repo (public scaffold)
 │   ├── build_pdf.sh          ← .tex → PDF, cleans aux files, checks the text layer
 │   ├── check_links.py        ← fails on redirect/tracking-wrapped links
 │   ├── check_placeholders.py ← fails on template placeholders left in an application
-│   └── linkedin_alerts.py    ← LinkedIn alert inbox (parses emails, never contacts LinkedIn)
+│   ├── linkedin_alerts.py    ← LinkedIn alert inbox (parses emails, never contacts LinkedIn)
+│   ├── tracker.py            ← dedupe / add / set / show rows of applications.csv
+│   ├── ats_jobs.py           ← job lists from Greenhouse, Lever, Ashby, Workable boards
+│   ├── hn_jobs.py            ← job posts from HN "Ask HN: Who is hiring?"
+│   ├── snapshot_ad.py        ← saves a job ad as text (ad.md)
+│   └── webtext.py            ← shared fetch / HTML-to-text helpers for the three above
 ├── templates/                ← generic notes/email/answers/cover-letter templates
-├── tests/run_tests.sh        ← regression tests for scripts/ (synthetic data only)
+├── tests/                    ← run_tests.sh: regression tests for scripts/ (synthetic data
+│                               and fixtures/ only)
 ├── data-template/            ← blank skeleton copied to data/ by init_data.sh
 └── data/                     ← YOUR data: git-ignored here, its own private repo
     ├── profile/              ← profile.md, application_answers.md, projects.md
@@ -89,6 +95,19 @@ job-search-claude/            ← this repo (public scaffold)
 Your personal data never touches this repo: `data/` is ignored by `.gitignore` and is a
 separate git repository that you can push to a **private** remote. Updating the pipeline is a
 plain `git pull` in the top folder; your data is untouched.
+
+### Helper scripts
+Fixed, repeatable steps are scripts, so Claude spends no tokens on them; the playbooks say when
+to run each one. They need only Python 3 (standard library) and can be run by hand too:
+
+| Script | What it does |
+|---|---|
+| `scripts/tracker.py` | `dedupe` drops jobs (JSONL) already in `applications.csv` (same URL or company + role); `add` / `set` write a row with checked fields and statuses; `show` prints one row or a compact table. Claude never has to read the whole tracker. |
+| `scripts/ats_jobs.py` | Lists a company's open jobs from its public Greenhouse, Lever, Ashby or Workable board feed (`ashby:acme` or the board URL), filtered by title, remote and age, as JSONL. |
+| `scripts/hn_jobs.py` | Lists the posts of the latest HN "Who is hiring?" thread (HN Algolia API), filtered by REMOTE, region words and title, as JSONL. |
+| `scripts/snapshot_ad.py` | Saves a job ad as text to the application's `ad.md` (schema.org JobPosting data when the page has it). Exits 2 when the page needs JavaScript. Refuses LinkedIn. |
+
+Run `python3 scripts/<name>.py --help` for the options.
 
 ## Setup (about 20 minutes)
 

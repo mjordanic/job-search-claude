@@ -12,8 +12,9 @@
 - Gmail draft id: 
 
 ## Job ad snapshot
-<!-- Don't retype the ad. Saved copy: ad.html in this folder (or "not saved: <why>").
-     Facts from the ad go in the lines above, the keyword map and the questions below. -->
+<!-- Don't retype the ad. Saved copy: ad.md in this folder (scripts/snapshot_ad.py), or ad.html
+     for a JavaScript page, or "not saved: <why>". Facts from the ad go in the lines above, the
+     keyword map and the questions below. -->
 
 ## Company research
 - Product & customers: 

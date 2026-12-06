@@ -15,9 +15,18 @@ Goal: a short list of **remote** roles that fit `data/profile/profile.md`, score
    - https://wellfound.com/jobs (filter Remote + company stage; good for startups)
    - https://www.workingnomads.com, https://remotive.com, https://euremotejobs.com
    - https://jobs.ashbyhq.com, https://boards.greenhouse.io, https://jobs.lever.co: search
-     `site:jobs.ashbyhq.com "remote" "AI engineer"` etc.
-2. **Hacker News "Ask HN: Who is hiring?"**: latest monthly thread; filter "REMOTE" + EU/worldwide.
-3. **Target companies** from the profile: check their careers pages directly.
+     `site:jobs.ashbyhq.com "remote" "AI engineer"` etc. to find companies; then list each
+     company's open jobs with `scripts/ats_jobs.py` (below) instead of browsing its board.
+2. **Hacker News "Ask HN: Who is hiring?"**: latest monthly thread, with the script (one call
+   instead of reading hundreds of comments):
+   `python3 scripts/hn_jobs.py --remote --include Europe --include EU --include EMEA --include worldwide --title "<title>"`
+   (one `--title` per role title in the profile; adapt the region words to the profile).
+3. **Target companies** from the profile: if a company's jobs are on Greenhouse, Lever, Ashby or
+   Workable, list them with the script; check the other careers pages directly:
+   `python3 scripts/ats_jobs.py greenhouse:acme ashby:example-labs https://jobs.lever.co/example-co --title "<title>" --remote --max-age 30`
+   (a board is `ats:slug` or the board's URL; one `--title` per role title in the profile.
+   `--remote` keeps jobs marked remote; the region rules are in `location` and still need
+   checking on the ad. A board that fails is reported and the others still print.)
 4. **LinkedIn**: never accessed directly. Alerts come via Gmail (source 0). If the user pastes a
    LinkedIn link, take company + title from their message and find the posting elsewhere
    (`1b_linkedin_alerts.md`, section 3).
@@ -28,7 +37,8 @@ single European countries (e.g. "remote UK", "remote Germany", "remote Netherlan
 if `data/profile/profile.md` puts country-restricted remote roles in scope (B2B contracts).
 
 ## Target companies
-Listed in `data/profile/profile.md` ("Target companies"); check each careers page every run.
+Listed in `data/profile/profile.md` ("Target companies"); check each careers page every run
+(through `scripts/ats_jobs.py` when the profile names the company's ATS board).
 
 ## Reading postings (keep each read small)
 Every page you read stays in the conversation and is re-sent on every later turn, so read
@@ -41,9 +51,15 @@ postings as text and ask only for what you need:
   `get_page_text`, never with screenshots.
 
 ## Procedure
-1. Read `data/applications.csv`; build the set of already-seen URLs/company+role pairs.
-2. Collect 20–40 candidate postings. For each, read the posting itself (not just the board
-   snippet; see "Reading postings") and extract: company, role, URL, location/remote rules, posting date,
+1. Don't read `data/applications.csv` in full. Append the scripts' output (sources 2 and 3) to
+   `data/shortlists/YYYY-MM-DD_candidates.jsonl` (`>>`) and drop the jobs already in the
+   tracker (same URL, or same company + role):
+   `python3 scripts/tracker.py dedupe data/shortlists/YYYY-MM-DD_candidates.jsonl`
+   prints only the new ones. For a job found by hand,
+   `python3 scripts/tracker.py dedupe --url <url> --company "<Company>" --role "<Role>"`
+   (exit 1 and the matching row if it is already known).
+2. Collect 20–40 new candidate postings. For each, read the posting itself (not just the board
+   snippet or the script's line; see "Reading postings") and extract: company, role, URL, location/remote rules, posting date,
    must-have requirements, nice-to-haves, salary (if given), apply channel (email / ATS / form).
 3. Drop: duplicates, postings older than ~30 days, anything hitting a **hard filter**.
    When remote eligibility is unclear (e.g. "Remote" with no region), keep it, but mark it `remote: unclear`.
@@ -68,7 +84,10 @@ postings as text and ask only for what you need:
 
 7. Append rows scoring at least the **shortlist threshold** in `data/profile/profile.md` to
    `data/applications.csv` with status `shortlisted` (others with status `skipped`, a one-line
-   reason in `notes`, so they're not re-found). For every LinkedIn alert job added here
+   reason in `notes`, so they're not re-found), one call per job:
+   `python3 scripts/tracker.py add company="<Company>" role="<Role>" url=<url> source=<source> location_remote="<rules>" company_stage="<stage>" fit_score=<n> status=shortlisted notes="<one line>"`
+   (it fills `id` and `date_found`, and refuses a job that is already in the tracker).
+   For every LinkedIn alert job added here
    (shortlisted or skipped), set its inbox row to `promoted`:
    `python3 scripts/linkedin_alerts.py set <job_id> status=promoted`.
 8. Report: the top 5 with score, one-line reason, and link.
