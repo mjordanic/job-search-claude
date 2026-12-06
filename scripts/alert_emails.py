@@ -34,6 +34,9 @@ Commands
         (already-saved jobs are not duplicated).
   seen MESSAGE_ID     exit 0 + print "seen" if that email was already ingested, else exit 1.
   pending             list rows with status `new` (jobs still to be found elsewhere).
+  mark-run            record today as the day step 1b last ran (data/alerts/last_run.txt).
+  ran-today           exit 0 + print "ran today" if step 1b ran today, else print the last
+                      run date (or "never") and exit 1.
   set JOB_ID key=value [key=value ...]
                       update fields, e.g. external_url=... apply_channel=ashby status=resolved
   show [STATUS]       print the inbox (optionally only one status) as a table.
@@ -63,6 +66,7 @@ ALERTS = DATA / "alerts"
 LEGACY = DATA / "linkedin"
 INBOX = ALERTS / "inbox.csv"
 SEEN = ALERTS / "processed_messages.txt"
+LAST_RUN = ALERTS / "last_run.txt"
 APPLICATIONS = DATA / "applications.csv"
 
 FIELDS = [
@@ -304,6 +308,21 @@ def cmd_seen(a: argparse.Namespace) -> int:
     return 1
 
 
+def cmd_mark_run(_a: argparse.Namespace) -> int:
+    ALERTS.mkdir(parents=True, exist_ok=True)
+    LAST_RUN.write_text(date.today().isoformat() + "\n")
+    return 0
+
+
+def cmd_ran_today(_a: argparse.Namespace) -> int:
+    last = LAST_RUN.read_text().strip() if LAST_RUN.exists() else ""
+    if last == date.today().isoformat():
+        print("ran today")
+        return 0
+    print(f"last run: {last or 'never'}")
+    return 1
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -318,6 +337,8 @@ def main(argv: list[str]) -> int:
     p.add_argument("message_id")
     p.set_defaults(func=cmd_seen)
     sub.add_parser("pending", help="list rows with status new").set_defaults(func=cmd_pending)
+    sub.add_parser("mark-run", help="record that step 1b ran today").set_defaults(func=cmd_mark_run)
+    sub.add_parser("ran-today", help="exit 0 if step 1b ran today").set_defaults(func=cmd_ran_today)
     p = sub.add_parser("set", help="update fields of one job, e.g. status=resolved external_url=...")
     p.add_argument("job_id", help="as `pending` or `show` prints it, e.g. linkedin:1234567890")
     p.add_argument("pairs", nargs="+", metavar="key=value")

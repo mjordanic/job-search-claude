@@ -6,10 +6,10 @@ Goal: a short list of jobs that fit the profile (`data/profile/profile.md`), sco
 Read `data/profile/sources.md`: it lists where this user's jobs are and how to read each
 source. Work through every row. Always:
 - **Alert emails** (every `alert email:` row): step 1b reads them in its own session, before
-  this one. This step never searches or reads Gmail and does not open the 1b playbook. If 1b
-  has not run today (the user says so, or `python3 scripts/alert_emails.py pending` still
-  lists `new` jobs), tell the user to run 1b in a new session first, and stop unless they
-  say to go on without it (a scheduled run goes on and says so in the report). 1b only finds
+  this one. This step never searches or reads Gmail and does not open the 1b playbook. First
+  run `python3 scripts/alert_emails.py ran-today`; if it does not print `ran today`, tell the
+  user to run 1b in a new session first, and stop unless they say to go on without it this
+  time (a scheduled run goes on and says so in the report). 1b only finds
   each alert job on the employer's site. Its `resolved` jobs
   (`python3 scripts/alert_emails.py show resolved`) join the candidate list below, with
   `source=<inbox source>-alert` (e.g. `linkedin-alert`), `url=<external_url>` and the board
@@ -152,6 +152,8 @@ settings", if it gives one) unless the employer still lists the job.
    `{"url": "<url>"}` to `data/shortlists/YYYY-MM-DD_judged.jsonl` (do not copy the whole
    candidate line), then run
    `python3 scripts/tracker.py seen data/shortlists/YYYY-MM-DD_judged.jsonl`
+   and, if triage dropped any,
+   `python3 scripts/tracker.py seen data/shortlists/YYYY-MM-DD_dropped.jsonl`
    (appends their URLs to `data/seen.txt`; delete that file to see every job again).
    Candidates you did not get to stay out of it and show up again next run.
 9. Report: the top 5 with score, one-line reason, and link; the duplicates dedupe dropped,

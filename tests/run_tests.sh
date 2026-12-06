@@ -147,6 +147,14 @@ check "check_links: PDF and its .tex in a folder report a link once" \
 # ------------------------------------------------------------------ alert_emails.py
 AE="$S/scripts/alert_emails.py"
 INB="$S/data/alerts/inbox.csv"
+check "alerts: ran-today fails before 1b ever ran" exits 1 "$AE" ran-today
+check "alerts: ran-today says never before the first run" prints "last run: never" "$AE" ran-today
+check "alerts: mark-run succeeds" "$AE" mark-run
+check "alerts: ran-today passes after mark-run" prints "ran today" "$AE" ran-today
+echo 2020-01-01 > "$S/data/alerts/last_run.txt"
+check "alerts: ran-today fails on an older run date" exits 1 "$AE" ran-today
+check "alerts: ran-today names the older run date" prints "last run: 2020-01-01" "$AE" ran-today
+rm "$S/data/alerts/last_run.txt"
 : > "$WORK/empty.jsonl"
 check "alerts: email with no jobs is recorded, exit 0 (E9)" "$AE" ingest "$WORK/empty.jsonl" --source linkedin --message-id msg-empty
 check "alerts: that email now reports seen (E9)" "$AE" seen msg-empty
