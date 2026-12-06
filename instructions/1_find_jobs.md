@@ -5,15 +5,19 @@ Goal: a short list of jobs that fit the profile (`data/profile/profile.md`), sco
 ## Sources
 Read `data/profile/sources.md`: it lists where this user's jobs are and how to read each
 source. Work through every row. Always:
-- **Alert emails** (every `alert email:` row): `instructions/1b_alert_emails.md` runs first, in
-  its own session; this step does not read the emails. If 1b has not run today, say so in
-  the report and go on with what `data/alerts/` holds. 1b only finds each alert job on the
-  employer's site. Its `resolved` jobs (`python3 scripts/alert_emails.py show resolved`) join the candidate list below, with
+- **Alert emails** (every `alert email:` row): step 1b reads them in its own session, before
+  this one. This step never searches or reads Gmail and does not open the 1b playbook. If 1b
+  has not run today (the user says so, or `python3 scripts/alert_emails.py pending` still
+  lists `new` jobs), tell the user to run 1b in a new session first, and stop unless they
+  say to go on without it (a scheduled run goes on and says so in the report). 1b only finds
+  each alert job on the employer's site. Its `resolved` jobs
+  (`python3 scripts/alert_emails.py show resolved`) join the candidate list below, with
   `source=<inbox source>-alert` (e.g. `linkedin-alert`), `url=<external_url>` and the board
   link, if any, in `notes`. This step scores, shortlists and records them like every other
   job (procedure steps 2–7).
 - **LinkedIn**: never accessed directly. If the user pastes a LinkedIn link, take company +
-  title from their message and find the posting elsewhere (`1b_alert_emails.md`, section 3).
+  title from their message and find the posting on the company's careers page or ATS board
+  (web search `"<Company>" "<Title>" careers`); never open the LinkedIn link.
 - **Scripts** named in `sources.md`: `scripts/ats_jobs.py` lists a company's open jobs from
   its Greenhouse, Lever, Ashby or Workable board
   (`python3 scripts/ats_jobs.py greenhouse:acme ashby:example-labs https://jobs.lever.co/example-co`;
@@ -24,10 +28,25 @@ source. Work through every row. Always:
   age, work mode or location. Their output is a candidate list: read it and judge each job
   against the profile (title fit, work mode and location rules, hard filters) as you would a
   job board page, then open the posting itself for the ones that may fit (see "Reading postings").
+  A long list goes through triage first (below).
 
 Search terms: build them from the profile's target titles, work mode and location (and the
 languages the ads may be written in). Include country-restricted remote roles only if
 `data/profile/profile.md` puts them in scope.
+
+### Triage of long lists (a helper on the cheapest model)
+For `hn_jobs.py` output, `ats_jobs.py` feeds and any list over about 40 lines, give the list to
+a subagent on the cheapest model (in Claude Code, the Task/Agent tool with e.g. Haiku). Give it
+a short summary of the profile's rules (target titles, work mode and the on-site/hybrid it
+allows, regions, salary floor) and this job: drop a line only on an explicit rule, namely
+on-site or hybrid stated outside what the profile allows; an intern or junior title, or
+another level or kind of role the profile rules out (e.g. pure data-analyst or BI roles for
+an engineer); a title clearly unrelated to the target titles; a stated pay maximum below the
+profile's floor.
+Anything uncertain is kept. It appends every dropped line, with a `"drop_reason"` field, to
+`data/shortlists/YYYY-MM-DD_dropped.jsonl` and replies with only the kept lines plus the drop
+counts by reason. You judge the kept lines (procedure step 2); the report gives the counts.
+Without subagents (e.g. Claude Desktop), apply the same rules yourself.
 
 ### Setting up the sources
 Only when `data/profile/sources.md` is missing or has no rows beyond the three standard ones,
@@ -48,6 +67,9 @@ Listed in `data/profile/profile.md` ("Target companies"); check each careers pag
 Every page you read stays in the conversation and is re-sent on every later turn, so read
 postings as text, ask only for what you need, and open a posting only when its list line
 says it may fit (procedure step 2):
+- **Opening postings is reading work**: give it to a subagent on the cheapest model (a few
+  postings each) that returns only the fields below, and judge them here. Without subagents
+  (e.g. Claude Desktop), read them yourself as below.
 - **WebFetch first**, with a precise question instead of "summarise this page", e.g.
   "Return: company, role title, location / remote rules (quote the sentence), posting date,
   must-haves, nice-to-haves, salary, how to apply (email address, ATS link or form), and
@@ -70,17 +92,21 @@ settings", if it gives one) unless the employer still lists the job.
 1. Don't read `data/applications.csv` in full. Append the scripts' output (`ats_jobs.py`, `hn_jobs.py`) to
    `data/shortlists/YYYY-MM-DD_candidates.jsonl` (`>>`) and drop the jobs seen before:
    `python3 scripts/tracker.py dedupe data/shortlists/YYYY-MM-DD_candidates.jsonl`
-   It drops only a job whose URL is already in the tracker or in `data/seen.txt` (the URLs of
-   candidates judged in earlier runs, step 8). A job with the same company + role as a tracker
-   row but a different URL (e.g. another location's posting) is kept with a `"known"` note
-   naming that row, e.g. `"known": "id 12 skipped: US only"`: judge whether it is the same job
-   or one worth a new row. HN lines carry no company or role, so they never get that note: for
-   each HN post you consider, and for a job found by hand, run
-   `python3 scripts/tracker.py dedupe --url "<url>" --company "<Company>" --role "<Role>"`
-   with company and role taken from the post's first line (exit 1 if its URL is already known;
-   exit 0 otherwise, naming any row with the same company + role). That is how a monthly HN
-   repost (new item id) is recognised.
-2. **Judge on the list line first.** Collect 20–40 new candidate postings and judge each from
+   It drops a job whose URL is already in the tracker or in `data/seen.txt` (the URLs of
+   candidates judged in earlier runs, step 8), and a **duplicate**: same company + exact role
+   (case and punctuation ignored) as a tracker row found in the last 183 days. Each duplicate
+   is printed on stderr with that row (`same as tracker #12 (shortlisted, 2026-03-01)`); list
+   them in the report. Exception: when that row is `skipped` and the new job's location differs
+   from the row's, the job is kept with a `"known"` note, as is a match with an older row, e.g.
+   `"known": "id 12 skipped: US only"`: judge whether it is the same job or one worth a new
+   row. HN lines carry no company or role, so dedupe cannot match them by name: for each HN
+   post you consider, and for a job found by hand, run
+   `python3 scripts/tracker.py dedupe --url "<url>" --company "<Company>" --role "<Role>" --location "<location>"`
+   with company, role and location taken from the post's first line (exit 1 if its URL is
+   already known or it is a duplicate; exit 0 otherwise, naming any other row with the same
+   company + role). That is how a monthly HN repost (new item id) is recognised.
+2. **Judge on the list line first.** Triage a long deduplicated list first ("Triage of long
+   lists"). Collect 20–40 new candidate postings and judge each from
    its line in the script output, board list or alert inbox (title, company, location / work
    mode, date): drop it there when the title is off-profile, the location or work mode hits a
    hard filter, or it is too old (see "Posting age"). Open the posting itself (see "Reading
@@ -128,7 +154,8 @@ settings", if it gives one) unless the employer still lists the job.
    `python3 scripts/tracker.py seen data/shortlists/YYYY-MM-DD_judged.jsonl`
    (appends their URLs to `data/seen.txt`; delete that file to see every job again).
    Candidates you did not get to stay out of it and show up again next run.
-9. Report: the top 5 with score, one-line reason, and link. Then one line per source in
+9. Report: the top 5 with score, one-line reason, and link; the duplicates dedupe dropped,
+   each with the earlier tracker row; the triage drop counts by reason. Then one line per source in
    `sources.md`: new / shortlisted / failed (e.g. `remotive: 14 new, 2 shortlisted`); also
    write these lines under `## Sources` at the end of `data/shortlists/YYYY-MM-DD.md`. A source
    that failed or found nothing on this run and in the previous shortlist's `## Sources` is

@@ -37,14 +37,16 @@ but were never processed), run once with `newer_than:7d` instead of `is:unread`.
 ## 2. Ingest each new email
 **Read each email in a subagent, not in this conversation.** An alert body is 85–90% tracking
 links (4–15k tokens per email), and whatever this conversation reads it re-reads on every later
-turn. This session runs on the mid-tier model (it filters jobs and checks hard filters); give
-each email (or a few at once) to a subagent on the cheapest model (in Claude Code, the
-Task/Agent tool with e.g. Haiku) with this job: read message `<message_id>` with `get_message`
-(plain text), write one compact line per job to `data/alerts/incoming/<message_id>.jsonl`,
-following only the line format below and the sender's notes in section 6, and reply
-with only the number of jobs written and any line it was unsure of. The subagent never opens a
-link from the email and does not run `ingest`, judge duplicates or set any status; this session
-does those. Then check the file's count against the email's subject or the subagent's reply. Where
+turn. This session runs on the mid-tier model (it judges and checks hard filters); give one
+or two emails to each subagent on the cheapest model (in Claude Code, the Task/Agent tool with
+e.g. Haiku; more emails per subagent make its own context long and dear), with a short summary
+of the profile's rules (target titles, work mode, regions) and this job: read message
+`<message_id>` with `get_message` (plain text), write one compact line per job to
+`data/alerts/incoming/<message_id>.jsonl`, following only the line format below and the
+sender's notes in section 6, add a `drop_reason` to a line that clearly breaks one of those
+rules (as the line states it, e.g. "on-site Berlin", "internship"), and reply with only the
+number of jobs written and any line it was unsure of. The subagent never opens a link from the
+email and does not run `ingest`, judge duplicates or set any status; this session does those. Then check the file's count against the email's subject or the subagent's reply. Where
 subagents are not available (e.g. Claude Desktop), read the email yourself, write the lines,
 and do not quote the body in your replies.
 
@@ -57,25 +59,31 @@ Each line, in `data/alerts/incoming/<message_id>.jsonl`:
 - `location`: everything the email says about place and work mode, as written.
 - `easy_apply` and `query` are optional. Give `query` per line when one email groups jobs
   under several alerts; else pass `--query` once.
+- `drop_reason` (optional): the reader's suggestion that the job clearly does not fit. `ingest`
+  puts it in the notes (`reader suggests filtered: …`) and leaves the job `new`; this session
+  confirms it with `status=filtered` or keeps the job.
 
 Then:
 `python3 scripts/alert_emails.py ingest data/alerts/incoming/<message_id>.jsonl --source <sender name> --message-id <id> --alert-date YYYY-MM-DD --query "<alert keywords>"`
 (`<sender name>` is the short name of section 6: `linkedin`, `wellfound`, ... or the board's
 name in lower case.)
 
-The script skips a job only when its board `job_id` is already in the inbox, and records the
-message as processed. It does not judge anything: every new job is `new`. A job whose
-company + title match a row of `data/applications.csv` gets a note naming that row; **you**
-decide whether it is the same job (then `status=skipped notes="same as tracker id N"`) or
-another opening. A job without a `job_id` whose company + title match an earlier inbox row
+The script does not add a job whose board `job_id` is already in the inbox, and records the
+message as processed. A job whose company + title (case and punctuation ignored) match a row
+of `data/applications.csv` found in the last 183 days is a **duplicate**: it is saved as
+`skipped` with `notes="same as tracker #N (<status>, <date_found>)"`; list those in the
+report. Exception: when that row is `skipped` and the job's location differs from the row's,
+the job stays `new` with a "same job?" note naming the row, as does a match with an older row;
+**you** decide whether it is the same job (then `status=skipped notes="same as tracker #N"`)
+or another opening. Every other job is `new`. A job without a `job_id` whose company + title match an earlier inbox row
 (from an earlier email, or listed twice in this one) is also kept, under its own key
 (`…-2`, `…-3`), with a note such as `same company + title as inbox row wellfound:acme-ml-engineer
 (filtered, Berlin): same job?`. Judge it from that note: if it is the same job, set it like
 the earlier row (`status=skipped notes="same as <row>"`, or `status=filtered` with the earlier
 row's reason) without opening the posting again; only when the note leaves it open (e.g. a
 new location or work mode) treat it as a new job. **You** also read each job's location and title against
-`data/profile/profile.md` (work mode, regions, hard filters) and set `filtered` with the reason
-for every job that clearly does not fit:
+`data/profile/profile.md` (work mode, regions, hard filters), confirm or reject each reader
+`drop_reason`, and set `filtered` with the reason for every job that clearly does not fit:
 `python3 scripts/alert_emails.py set <job_id> status=filtered notes="<reason>"`
 (`<job_id>` as `pending` prints it, e.g. `wellfound:acme-ml-engineer`).
 When the location line is not enough to decide, leave the job `new`; section 3 checks the real ad.
@@ -102,7 +110,14 @@ ingest succeeded; if it failed, leave the email unread so the next run picks it 
 Never archive, label-move or delete alert emails (leave the mailbox as it is).
 
 ## 3. Find each `new` job on the employer's site
-`python3 scripts/alert_emails.py pending` lists them. For each one:
+Only after section 2 is done for every email: the duplicates are `skipped` and every job the
+list line already rules out (title, level, location, work mode, hard filters) is `filtered`,
+so no lookup is spent on them. `python3 scripts/alert_emails.py pending` lists the jobs still
+`new`. The lookups (steps 1–3 below) are reading work: give them to subagents on the cheapest
+model, a few jobs each, that return for each job the URL found (or none, or the several
+candidates) and the ad's location rules, apply channel and any sentence about the hard filters
+below, quoted. This session decides and records (step 4). Without subagents, do it yourself.
+For each job:
 1. Web search, in this order, stopping when found:
    - `"<Company>" "<Title>" careers`
    - `"<Company>" "<Title>" site:jobs.ashbyhq.com OR site:boards.greenhouse.io OR site:jobs.lever.co OR site:apply.workable.com`
@@ -135,6 +150,7 @@ writes it to the shortlist and `data/applications.csv`, and then sets the inbox 
 ## 5. Report (part of the run summary)
 ```
 Alert emails: N emails (per sender), M jobs (K new)
+ • duplicates (skipped by ingest): Company – Role – same as tracker #N (status, date)
  • resolved → shortlisted: Company – Role – score – external link
  • board_only (open yourself): Company – Role – board link, or "in the <board> alert of <date>"
  • filtered: X (with the reasons, e.g. region Y, not remote Z, clearance W)

@@ -68,7 +68,8 @@ job-search-claude/            ← this repo (public scaffold)
 │   ├── build_pdf.sh          ← .tex → PDF, cleans aux files, checks the text layer
 │   ├── check_links.py        ← fails on redirect/tracking-wrapped links (for a PDF it checks its .tex)
 │   ├── check_placeholders.py ← fails on template placeholders left in an application
-│   ├── alert_emails.py       ← job-alert inbox (bookkeeping only, never contacts a job board)
+│   ├── alert_emails.py       ← job-alert inbox (bookkeeping only, never contacts a job board;
+│   │                           ingest skips duplicates of tracker rows by the same 183-day rule)
 │   ├── tracker.py            ← dedupe / seen / add / set / show rows of applications.csv
 │   ├── ats_jobs.py           ← job lists from Greenhouse, Lever, Ashby, Workable boards
 │   ├── hn_jobs.py            ← job posts from HN "Ask HN: Who is hiring?"
@@ -98,7 +99,7 @@ to run each one. They need only Python 3 (standard library) and can be run by ha
 
 | Script | What it does |
 |---|---|
-| `scripts/tracker.py` | `dedupe` drops jobs (JSONL) whose URL is already in `applications.csv` or `data/seen.txt`, and keeps a job with the same company + role as a row but another URL, with a note naming that row (HN lines have no company or role, so each HN post Claude considers is checked with `dedupe --url … --company … --role …`); `seen` adds the URLs of the candidates Claude judged (`data/shortlists/YYYY-MM-DD_judged.jsonl`) to `data/seen.txt` (delete it to see every job again); `add` / `set` write a row with checked fields and statuses (`add` refuses only a known URL); `show` prints one row or a compact table. Claude never has to read the whole tracker. |
+| `scripts/tracker.py` | `dedupe` drops jobs (JSONL) whose URL is already in `applications.csv` or `data/seen.txt`, and drops as a duplicate a job whose company + role (case and punctuation ignored) match a row found in the last 183 days, naming that row; a match with an older row, or with a `skipped` row when the new posting gives another location, is kept with a note naming the row, for Claude to judge (HN lines have no company or role, so each HN post Claude considers is checked with `dedupe --url … --company … --role …`); `seen` adds the URLs of the candidates Claude judged (`data/shortlists/YYYY-MM-DD_judged.jsonl`) to `data/seen.txt` (delete it to see every job again); `add` / `set` write a row with checked fields and statuses (`add` refuses only a known URL); `show` prints one row or a compact table. Claude never has to read the whole tracker. |
 | `scripts/ats_jobs.py` | Lists a company's open jobs from its public Greenhouse, Lever, Ashby or Workable board feed (`ashby:acme` or the board URL) as JSONL, with the board's own location and remote fields. No title, age or remote filtering (Claude judges fit). |
 | `scripts/hn_jobs.py` | Lists the posts of the latest HN "Who is hiring?" thread (HN Algolia API) as JSONL: link, date, the full text and the links of each post. No filtering; Claude judges fit. |
 
@@ -211,10 +212,16 @@ shortlist, the tracker, the application folder), so nothing is lost.
 
 | Step | Model |
 |---|---|
-| 1b (read alert emails) | the mid-tier one (e.g. Sonnet): it filters jobs and checks hard filters; only the subagent that reads each email runs on the cheapest (e.g. Haiku) |
-| 1 (judge lists, read ads, score) | the mid-tier one (e.g. Sonnet) |
+| 1b (read alert emails) | the mid-tier one (e.g. Sonnet) |
+| 1 (judge lists, score) | the mid-tier one (e.g. Sonnet) |
 | 2 (tailor CV and letter) | the strongest (e.g. Opus): the writing and the "never invent" check matter most here |
 | 3 (Gmail drafts) and 4 (forms) | the mid-tier one |
+
+**Helpers on the cheapest model.** Every subagent that reads pages or emails (alert emails,
+employer-site lookups, job ads, long job lists) runs on the cheapest model (e.g. Haiku); only
+judging, hard-filter decisions and scoring stay in the main session, on the model above. The
+playbooks say which work goes to a helper. Where subagents are not available (e.g. Claude
+Desktop) the main session does that work itself.
 
 Track everything in `data/applications.csv`. Commit your progress in `data/`:
 ```bash
