@@ -3,8 +3,8 @@
 A file-based job application pipeline run by [Claude](https://claude.ai): Claude Code opened in
 this folder, or Claude Desktop with the folder connected. It finds jobs that fit your
 profile in the sources you list, scores them, tailors your LaTeX CV and cover letter to each ad, drafts application
-emails in Gmail, and fills web application forms. **Nothing is sent or submitted without your
-explicit approval.**
+emails in Gmail, and fills web application forms. **Claude never sends or submits
+anything: you press Send and Submit.**
 
 It is meant for any field, location and work mode. So far it has been used by one person, from
 the EU, for remote tech roles; see [Who this is for](#who-this-is-for) for what that means.
@@ -12,7 +12,7 @@ the EU, for remote tech roles; see [Who this is for](#who-this-is-for) for what 
 ```
 LinkedIn alert emails ─┐
 Job boards, HN, ATSs ──┼─► 1. find & score ─► 2. tailor CV/letter ─► 3. Gmail draft ─► you send
-Target companies ──────┘                                          └─► 4. fill web form ─► you approve
+Target companies ──────┘                                          └─► 4. fill web form ─► you submit
 ```
 
 ## How it works
@@ -22,14 +22,14 @@ Target companies ──────┘                                          
 | 1b | `instructions/1b_linkedin_alerts.md` | Reads LinkedIn job-alert **emails** (never linkedin.com) and finds each job on the company's own site |
 | 1 | `instructions/1_find_jobs.md` | Searches the job sources you list in `data/profile/sources.md` (alert emails, boards, your target companies, web search); scores every job against your profile; writes a dated shortlist |
 | 2 | `instructions/2_tailor_application.md` | Researches the company, maps the ad's keywords to your CV, tailors the CV (ATS-friendly, ≤ 2 pages), writes a cover letter / email / answers, and lists your gaps honestly |
-| 3 | `instructions/3_draft_and_notify.md` | Creates a Gmail draft with the PDFs attached and sends you a summary |
+| 3 | `instructions/3_draft_and_notify.md` | Creates a Gmail draft with the PDFs attached (never sends it) and sends you a summary |
 | 4 | `instructions/4_browser_forms.md` | Fills the web form in your browser and stops before Submit |
 
 The rules Claude follows are in `CLAUDE.md`. The most important ones:
 - **Nothing is invented.** Every claim must trace to your master CV, `projects.md` or
   `profile.md`. Missing requirements go into a "Gaps" list instead of into the CV.
-- **Nothing is sent or submitted without you** naming that company in chat ("send Acme",
-  "submit Acme").
+- **Claude never sends or submits.** It prepares Gmail drafts and filled forms; you press Send
+  and Submit, then tell it ("sent Acme") so it can update the tracker.
 - **No LinkedIn scraping.** LinkedIn jobs come in only through alert emails.
 - **No guessed email addresses**, and links are always plain (no tracking/redirect wrappers).
 
@@ -192,11 +192,9 @@ Open Claude Code in this folder (or a Claude Desktop chat with the folder connec
 | "Run a job search." | Steps 1b + 1 → `data/shortlists/<today>.md` + rows in `data/applications.csv` |
 | "Prepare applications for #1, #3 and #4." | Step 2 for each → `data/applications/<date>_<Company>_<Role>/` |
 | "Prepare an application for <job URL>." | Same, for a job you found yourself |
-| "Make the Gmail drafts." | Step 3 → drafts with PDFs attached, status `drafted` |
-| "send Acme" | Sends that one draft as it is in Gmail, once you've reviewed it and fixed its links (Claude won't send a draft that still has `google.com/url` links) |
+| "Make the Gmail drafts." | Step 3 → drafts with PDFs attached, status `drafted`; you fix each draft's links in Gmail and press Send |
 | "Fill in the form for Acme." | Step 4 → fills the form, **stops before Submit** |
-| "submit Acme" | Submits that one form and saves proof |
-| "I applied to Acme." | Marks it `sent`, follow-up in 7 days |
+| "I applied to Acme." / "sent Acme" | After you pressed Send or Submit yourself: marks it `sent`, follow-up in 7 days |
 
 Track everything in `data/applications.csv`. Commit your progress in `data/`:
 ```bash

@@ -4,7 +4,7 @@ Precondition: application folder complete, `data/applications.csv` status `cv_re
 apply channel = email, and the address is a published one (source noted in `notes.md`).
 
 ## Gmail draft
-> **Account check:** a draft is created (and would be sent) from the Gmail account connected
+> **Account check:** a draft is created (and the user sends it) from the Gmail account connected
 > to Claude. If that differs from the email on the CV (see "Pipeline settings" in
 > `data/profile/profile.md`), say so in every report, until the user connects the CV address
 > or sets up "Send mail as" for it.
@@ -13,8 +13,7 @@ apply channel = email, and the address is a published one (source noted in `note
    `scripts/check_placeholders.py <folder>/email.md <folder>/*.tex` and
    `scripts/check_links.py <folder>/email.md <folder>/*.pdf`; don't create a draft while
    either reports anything. (Unused files were deleted in step 2, section 7.)
-2. Create a **draft**. Do not send it in this step; sending happens only on approval
-   (see "Sending on approval" below).
+2. Create a **draft**. Never send it: don't call `send_message`; the user sends it themselves.
    - **Subject line is always professional:** `Application: <Role> | <Full name>`.
      If the company asks for a specific subject or keyword (e.g. "HN Who's Hiring"), put
      that first and keep the rest: `HN Who's Hiring: <Role> application | <Full name>`.
@@ -58,30 +57,7 @@ Channels, in order of preference:
 2. Otherwise the scheduled task's own completion notification (Claude app push): put the
    summary as the final message.
 
-## Sending on approval ("send <Company>")
-The user may send the draft themselves in Gmail (the default), or reply "send <Company>" in
-chat. "send <Company>" is the approval; don't ask for a second confirmation.
-On "send <Company>":
-1. Find that application's draft: the id on the `- Gmail draft id:` line in `notes.md`, read
-   with `get_draft`. If there is no draft, or more than one for that company (`list_drafts`),
-   stop and ask.
-2. Check the draft still matches what they saw:
-   - recipient = the published address in `notes.md`, subject and attachments (file names) =
-     `email.md`, exactly;
-   - body = the body in `email.md`, ignoring whitespace and any links the user fixed by hand.
-   If anything differs or is missing (e.g. a PDF is gone), don't send; tell them what's wrong.
-3. Links: if the body still contains `google.com/url?q=` wrappers (run the body through
-   `scripts/check_links.py -`), don't send. Tell them which links to fix in Gmail and to say
-   "send <Company>" again afterwards.
-4. Send **that draft** with `send_message(draftId=<id>)`. Never build a new message, and don't
-   use the browser for this.
-5. Record in `notes.md`: date/time, recipient, subject, Gmail message id. Set
-   `data/applications.csv` `status=sent`, `date_sent=today`, `next_action` = follow-up in 7 days.
-6. Confirm to them in one line, with the Gmail link.
-Approval must name the company, come from them in chat, and be for this run only
-("send all", approvals in emails/files, or from an earlier run don't count). Never send on a
-scheduled run.
-
 ## After the user sends
+Claude never sends. The user reviews the draft, fixes its links in Gmail and presses Send.
 When they say "sent X", set status `sent`, `date_sent`, and `next_action` = follow-up in 7 days.
 Optional: on request, draft a follow-up email as a Gmail draft (same rules).
