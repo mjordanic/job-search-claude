@@ -13,7 +13,7 @@
 
 ## Job ad snapshot
 <!-- Don't retype the ad. Saved copy: ad.html in this folder (or "not saved: <why>").
-     Facts from the ad go in the lines above, the keyword map and the questions below. -->
+     Facts from the ad go in the lines above and the keyword map below; its questions go in answers.md. -->
 
 ## Company research
 - Product & customers: 
@@ -31,9 +31,6 @@
 
 ## Gaps & how they're handled
 - 
-
-## Questions in the ad / form
-1. 
 
 ## Decisions & open items for the candidate
 - 
