@@ -18,7 +18,14 @@ scripts/new_application.sh "Company Name" "Short-Role" "Exact role title from th
   `{{NAME}}`-style placeholders; ask the user for the values.
 
 ## 2. Fill `notes.md` (do this before writing anything)
-- **Job ad snapshot:** paste the full ad text (ads disappear) + URL + date.
+- **Job ad snapshot:** ads disappear, so save a copy, but **don't retype the ad** (that
+  costs as many output tokens as the ad is long). Save the page with
+  `curl -sL "<ad URL>" -o data/applications/<folder>/ad.html`; if the file holds no ad text
+  (JavaScript-only page), write "not saved: JavaScript page" instead. In `notes.md`, record the
+  URL, the date, and the facts you need (the header lines, keyword map, questions below).
+- **Reading the ad and the research pages:** WebFetch with a precise question (what to return,
+  which sentences to quote), as in step 1 "Reading postings"; the browser's `get_page_text`
+  only for pages WebFetch cannot read; never screenshots.
 - **Company research** (4–8 searches/fetches): product, customers, stage & funding, team
   size, tech stack (from ad, engineering blog, GitHub), recent news, culture/values phrases
   they repeat, hiring manager name if public.

@@ -1,5 +1,6 @@
-# Personal data: its own private git repo (see README)
-/data/
+# Personal data: its own private git repo (see README). No trailing slash, so a `data`
+# symlink to that repo is ignored too.
+/data
 /.init_data.*/
 
 # local tools

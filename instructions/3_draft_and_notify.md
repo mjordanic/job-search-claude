@@ -25,10 +25,12 @@ apply channel = email, and the address is a published one (source noted in `note
      and accepted: **the user fixes the links themselves in Gmail before sending.** In the report,
      list each draft that contains links ("fix links before sending: <list of URLs>").
      Still run `scripts/check_links.py` on `email.md`, so the source text is clean.
-   - Attach the PDFs listed (CV, and cover letter if any) in the same `create_draft` call.
-     Error path only: if attaching fails, create the draft without attachments, put the line
-     `[ATTACH: CV_<name>_CompanyName.pdf, cover_letter_CompanyName.pdf]` at the top
-     of the body, and tell the user they need to attach them by hand. The PDFs are in the folder.
+   - Attach the PDFs listed (CV, and cover letter if any) in the same `create_draft` call,
+     **by file reference, never as typed base64**: set each attachment's `content` to
+     `sha256:<hash>:<absolute path>` and `filename` to the PDF's name; the app fills in the
+     file. Get the hash and path with
+     `shasum -a 256 "$PWD"/data/applications/<folder>/*.pdf` (hash first, then the path).
+     If attaching fails, don't create the draft: tell the user what failed. The PDFs are in the folder.
    - **Never call `update_draft` on a draft with attachments:** it removes them. To change
      such a draft (subject, body, recipient), delete it and create a new one with the same
      files, then update the draft id in `notes.md`.
@@ -67,8 +69,7 @@ On "send <Company>":
    - recipient = the published address in `notes.md`, subject and attachments (file names) =
      `email.md`, exactly;
    - body = the body in `email.md`, ignoring whitespace and any links the user fixed by hand.
-   If anything differs or is missing (e.g. the `[ATTACH: …]` line is still there, or a PDF is
-   gone), don't send; tell them what's wrong.
+   If anything differs or is missing (e.g. a PDF is gone), don't send; tell them what's wrong.
 3. Links: if the body still contains `google.com/url?q=` wrappers (run the body through
    `scripts/check_links.py -`), don't send. Tell them which links to fix in Gmail and to say
    "send <Company>" again afterwards.

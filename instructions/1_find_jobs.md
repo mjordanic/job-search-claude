@@ -8,7 +8,8 @@ Goal: a short list of **remote** roles that fit `data/profile/profile.md`, score
    (`python3 scripts/linkedin_alerts.py show resolved`) join the candidate list below, with
    `source=linkedin-alert`, `url=<external_url>` and the LinkedIn link in `notes`. This step
    scores, shortlists and records them like every other job (procedure steps 2–7).
-1. **Remote job boards** (web search + fetch; browser if a page needs JavaScript):
+1. **Remote job boards** (web search + WebFetch; the browser only if a page needs JavaScript,
+   see "Reading postings" below):
    - https://remoteok.com (tags: ai, machine-learning, llm)
    - https://weworkremotely.com (Programming / Data categories)
    - https://wellfound.com/jobs (filter Remote + company stage; good for startups)
@@ -29,10 +30,20 @@ if `data/profile/profile.md` puts country-restricted remote roles in scope (B2B 
 ## Target companies
 Listed in `data/profile/profile.md` ("Target companies"); check each careers page every run.
 
+## Reading postings (keep each read small)
+Every page you read stays in the conversation and is re-sent on every later turn, so read
+postings as text and ask only for what you need:
+- **WebFetch first**, with a precise question instead of "summarise this page", e.g.
+  "Return: company, role title, location / remote rules (quote the sentence), posting date,
+  must-haves, nice-to-haves, salary, how to apply (email address, ATS link or form), and
+  quote any sentence about citizenship, clearance, export control or contractors."
+- **Browser only when WebFetch gets no ad text** (JavaScript-only pages): read it with
+  `get_page_text`, never with screenshots.
+
 ## Procedure
 1. Read `data/applications.csv`; build the set of already-seen URLs/company+role pairs.
-2. Collect 20–40 candidate postings. For each, open the posting itself (not just the board
-   snippet) and extract: company, role, URL, location/remote rules, posting date,
+2. Collect 20–40 candidate postings. For each, read the posting itself (not just the board
+   snippet; see "Reading postings") and extract: company, role, URL, location/remote rules, posting date,
    must-have requirements, nice-to-haves, salary (if given), apply channel (email / ATS / form).
 3. Drop: duplicates, postings older than ~30 days, anything hitting a **hard filter**.
    When remote eligibility is unclear (e.g. "Remote" with no region), keep it, but mark it `remote: unclear`.
