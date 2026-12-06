@@ -197,6 +197,7 @@ Open Claude Code in this folder (or a Claude Desktop chat with the folder connec
 | "Run a job search." | Step 1 → `data/shortlists/<today>.md` + rows in `data/applications.csv` |
 | "Prepare applications for #1, #3 and #4." | Step 2 for each → `data/applications/<date>_<Company>_<Role>/` |
 | "Prepare an application for <job URL>." | Same, for a job you found yourself |
+| "Apply to #1, #3 and #4." | In Claude Code: steps 2–4 through helpers (tailoring in batches of 3–5, then a draft or a form per job; `CLAUDE.md`) |
 | "Make the Gmail drafts." | Step 3 → drafts with PDFs attached, status `drafted`; you fix each draft's links in Gmail and press Send |
 | "Fill in the form for Acme." | Step 4 → fills the form, **stops before Submit** |
 | "I applied to Acme." / "sent Acme" | After you pressed Send or Submit yourself: marks it `sent`, follow-up in 7 days |
@@ -205,7 +206,9 @@ Open Claude Code in this folder (or a Claude Desktop chat with the folder connec
 1b before 1. Claude re-reads the whole conversation on every turn, so the alert emails read in
 step 1b would otherwise be paid for again on every turn of step 1 (in one measured run that
 was most of step 1's cost). Everything a later step needs is in files (`data/alerts/`, the
-shortlist, the tracker, the application folder), so nothing is lost.
+shortlist, the tracker, the application folder), so nothing is lost. Steps 2 and 3 may share
+a session (3–5 jobs per session); forms never run in the session that tailored: a helper, or
+in Claude Desktop a new session, fills them (`instructions/4_browser_forms.md`).
 
 **A model per step.** Guidance, not configuration: in Claude Code you switch with `/model`
 (in Claude Desktop, with the model menu) before the step.
@@ -215,12 +218,13 @@ shortlist, the tracker, the application folder), so nothing is lost.
 | 1b (read alert emails) | the mid-tier one (e.g. Sonnet) |
 | 1 (judge lists, score) | the mid-tier one (e.g. Sonnet) |
 | 2 (tailor CV and letter) | the strongest (e.g. Opus): the writing and the "never invent" check matter most here |
-| 3 (Gmail drafts) and 4 (forms) | the mid-tier one |
+| 3 (Gmail drafts) | the mid-tier one, or step 2's model when it follows step 2 |
+| 4 (forms) | a helper on the mid-tier one; the tailoring session itself never opens the browser |
 
 **Helpers on the cheapest model.** Every subagent that reads pages or emails (alert emails,
-employer-site lookups, job ads, long job lists) runs on the cheapest model (e.g. Haiku); only
-judging, hard-filter decisions and scoring stay in the main session, on the model above. The
-playbooks say which work goes to a helper. Where subagents are not available (e.g. Claude
+employer-site lookups, job ads, long job lists) runs on the cheapest model (e.g. Haiku),
+except the form helper above and tailoring helpers (step 2, strongest model); only judging, hard-filter decisions and scoring stay in the main
+session, on the model above. The playbooks say which work goes to a helper. Where subagents are not available (e.g. Claude
 Desktop) the main session does that work itself.
 
 Track everything in `data/applications.csv`. Commit your progress in `data/`:
@@ -229,12 +233,14 @@ cd data && git add -A && git commit -m "applications $(date +%F)" && git push
 ```
 
 ### Scheduled runs
-In Claude Desktop, create two scheduled tasks, so step 1b and the rest each get their own
-session: *"Create a scheduled task, weekdays at 08:30, using my job-search folder: follow
-CLAUDE.md and run step 1b."* and *"Create a scheduled task, weekdays at 08:50, using my
-job-search folder: follow CLAUDE.md, run step 1, then step 2 for the top 3 jobs at or above
-the auto-prepare threshold in my profile, then step 3 (drafts only), and notify me with a
-summary."* Your computer must be on. Scheduled runs never send or submit anything.
+In Claude Desktop, create three scheduled tasks, so step 1b, step 1 and the tailoring each get
+their own session: *"Create a scheduled task, weekdays at 08:30, using my job-search folder:
+follow CLAUDE.md and run step 1b."*, *"Create a scheduled task, weekdays at 08:50, using my
+job-search folder: follow CLAUDE.md and run step 1."* and, at a time after step 1 has
+finished, *"Create a scheduled task, weekdays at 09:30, using my job-search folder: follow
+CLAUDE.md, run step 2 for the top 3 jobs at or above the auto-prepare threshold in my profile
+in today's shortlist that are not prepared yet, then step 3 (drafts only), and notify me with
+a summary."* Your computer must be on. Scheduled runs never send or submit anything.
 
 ## Updating the pipeline
 ```bash

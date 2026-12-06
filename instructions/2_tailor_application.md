@@ -1,6 +1,13 @@
 # Step 2: Research the company and tailor the application
 
 Input: a shortlist entry or a job URL. Output: a complete application folder.
+This session never opens the browser: forms go to a helper (`instructions/4_browser_forms.md`).
+
+## 0. Can the candidate apply?
+Before creating the folder, compare the ad's location, work-mode and eligibility rules (e.g. a
+list of countries) with the profile. If the candidate's country or work mode is not eligible
+and the profile does not say what to do, ask before tailoring; in an unattended run, don't
+prepare the job and list it under "Needs you".
 
 ## 1. Create the folder
 ```bash
@@ -30,26 +37,27 @@ as one to apply in ("Pipeline settings"); otherwise in English.
   `<word>` is one plain, distinctive word from the role title (letters only, no `&`, quotes or
   dashes). If the count is 0, keep the file and write "ad.html saved, may lack the ad text
   (JavaScript page)" in `notes.md`. In `notes.md`, record the
-  URL, the date, and the facts you need (the header lines, keyword map, questions below).
+  URL, the date, and the facts you need (the header lines and keyword map below).
 - **Reading the ad and the research pages:** WebFetch with a precise question (what to return,
-  which sentences to quote), as in step 1 "Reading postings"; the browser's `get_page_text`
-  only for pages WebFetch cannot read; never screenshots.
-- **Company research** (4–8 searches/fetches): product or services, customers, stage &
-  funding, team size, tools and systems they use (from the ad and the company's own pages),
+  which sentences to quote), as in step 1 "Reading postings"; if WebFetch cannot read a
+  page, `curl` and `grep`; never the browser, never screenshots.
+- **Company research** (1–3 searches; more only when the cover letter or a form question
+  needs it): product or services, customers, stage & funding, team size, tools and systems they use (from the ad and the company's own pages),
   recent news, culture/values phrases they repeat, hiring manager name if public.
 - **Keyword map:** table of every must-have and nice-to-have term in the ad, in the ad's
   exact wording → where in the CV it's evidenced → status (✅ evidenced / 🟡 adjacent / ❌ gap).
 - **Gaps:** every ❌ with a suggestion (address in cover letter, or accept).
 - **Apply channel & contact:** email address *as published* (with the source URL), or ATS link.
-- **Questions in the ad:** list them verbatim.
+- **Questions in the ad / form:** as verbatim headings in `answers.md` (section 6), not copied here.
 
 ## 3. Tailor the CV (`CV_<name>_CompanyName.tex`)
 Skip this section, and delete the copied CV, when the channel takes no CV (e.g. a form that
 asks only for a personal statement): put the effort into `answers.md` instead.
 
 For the expected style and depth, look at the latest earlier application in
-`data/applications/` (if any), not all of them. Change the copied CV with small edits (one
-section or bullet at a time); don't rewrite the whole file.
+`data/applications/` (if any), not all of them. Change the copied CV with small edits, all in
+one go: exact old → new replacements, each checked to match once; never replace the text
+between two markers, and don't rewrite the whole file.
 
 ATS rules (keep the master's structure, which already follows them):
 - Single column; keep the master CV's own section names; no tables/graphics/icons,
@@ -117,6 +125,12 @@ to the hiring manager.
 ## 6. Answers (`answers.md`): when the ad or form asks questions
 Answer each question verbatim-headed, in the candidate's voice, concrete, within any word limit, using
 only true facts. Mark any answer that needs their input with **TODO**.
+Answer every question the form asks, not only the ad's. Read them as text when that is cheap:
+the ATS's public API (Greenhouse:
+`https://boards-api.greenhouse.io/v1/boards/<board>/jobs/<id>?questions=true`), or the apply
+page saved with `curl` and searched with `grep` (never read a saved page whole). If the form
+needs JavaScript, write "form questions not read" in `notes.md`; the form helper returns the
+questions it finds without an answer.
 
 ## 7. Check, update tracker and report
 First delete the files the chosen channel does not use: `cover_letter_CompanyName.tex`
