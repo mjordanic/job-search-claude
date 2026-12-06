@@ -20,8 +20,10 @@ scripts/new_application.sh "Company Name" "Short-Role" "Exact role title from th
 ## 2. Fill `notes.md` (do this before writing anything)
 - **Job ad snapshot:** ads disappear, so save a copy, but **don't retype the ad** (that
   costs as many output tokens as the ad is long). Save the page with
-  `curl -sL "<ad URL>" -o data/applications/<folder>/ad.html`; if the file holds no ad text
-  (JavaScript-only page), write "not saved: JavaScript page" instead. In `notes.md`, record the
+  `curl -fsSL "<ad URL>" -o data/applications/<folder>/ad.html`, then check it without reading
+  it: `grep -c "<exact role title>" data/applications/<folder>/ad.html`. If curl fails or the
+  count is 0 (error page, login wall, JavaScript-only page), delete `ad.html` and write
+  "not saved: <reason>" in `notes.md`. In `notes.md`, record the
   URL, the date, and the facts you need (the header lines, keyword map, questions below).
 - **Reading the ad and the research pages:** WebFetch with a precise question (what to return,
   which sentences to quote), as in step 1 "Reading postings"; the browser's `get_page_text`
