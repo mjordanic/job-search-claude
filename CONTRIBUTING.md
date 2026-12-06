@@ -34,8 +34,7 @@ requests containing personal data are closed, and the data has to be scrubbed fr
 tests/run_tests.sh                     # regression tests (synthetic data, temporary folders)
 shellcheck scripts/*.sh tests/*.sh     # if you have shellcheck
 ```
-Add a test to `tests/run_tests.sh` when you fix a bug in a script. CI runs the tests,
-shellcheck, a Python compile check and a scan for personal email addresses.
+Add a test to `tests/run_tests.sh` when you fix a bug in a script.
 
 Fill in the pull request template, including the no-personal-data checkbox.
 
