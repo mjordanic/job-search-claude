@@ -19,8 +19,8 @@ requests containing personal data are closed, and the data has to be scrubbed fr
 ## What to change, and how
 - **Open an issue first** for anything bigger than a fix, so we can agree on the approach.
 - **Playbooks** (`instructions/`, `CLAUDE.md`): keep `CLAUDE.md` and the playbooks consistent
-  with each other and with the README. Never weaken the approval rules (nothing is sent or
-  submitted without the user naming the company in chat) or the truthfulness rules.
+  with each other and with the README. Never weaken the never-send rule (Claude never sends an email or
+  clicks Submit; the user does) or the truthfulness rules.
 - **No LinkedIn access.** Don't add anything that fetches, scrapes or browses linkedin.com;
   LinkedIn jobs come in only through alert emails.
 - **Scripts** must run on both macOS (BSD tools, bash 3.2) and Linux (GNU tools). Prefer Python

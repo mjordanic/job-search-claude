@@ -80,7 +80,7 @@ URL, so step 1 lists them with `scripts/ats_jobs.py`.
 
 ## Pipeline settings
 - **Gmail account connected to Claude: TODO.** If it differs from the email on your CV,
-  Claude says so in every report (drafts are created in, and sent from, the connected account).
+  Claude says so in every report (drafts are created in, and you send them from, the connected account).
 - **Browser for web forms: TODO** (e.g. "Chrome profile 'Job search' with the Claude in Chrome
   extension"). Claude only uses this browser for forms.
 - **Application format (optional):** page limit and paper size for the CV (default: 2 pages

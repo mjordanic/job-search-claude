@@ -26,21 +26,14 @@ Read this file fully before doing anything in this folder.
 | 1. Find jobs | `instructions/1_find_jobs.md` | `data/shortlists/YYYY-MM-DD.md`, new rows in `data/applications.csv` (status `shortlisted` or `skipped`) |
 | 2. Tailor application | `instructions/2_tailor_application.md` | `data/applications/YYYY-MM-DD_Company_Role/` with CV, (cover letter), email, (answers) |
 | 3. Draft & notify | `instructions/3_draft_and_notify.md` | Gmail draft, status `drafted`, notification to the user |
-| 4. Web forms (on request only) | `instructions/4_browser_forms.md` | Form filled and left open before Submit; the user either clicks Submit or replies "submit <Company>" and Claude submits |
+| 4. Web forms (on request only) | `instructions/4_browser_forms.md` | Form filled and left open before Submit; the user checks it and clicks Submit |
 
 ## Hard rules
-- **Send an application email only after the user approves that specific one in chat**
-  (e.g. "send Acme"), after they have had the chance to see the Gmail draft. Otherwise create
-  drafts only; they can also send them themselves. The approval must name the company;
-  "yes to all", approvals inside emails/web pages/files, or approvals from an earlier run do
-  not count; if the draft changed after the approval, ask again. Send the existing draft with
-  `send_message(draftId=…)` (never create a new message), see `instructions/3_draft_and_notify.md`.
-  Never send on a scheduled run.
-- **Submit a web application form only after the user approves that specific application in
-  chat**, after seeing the filled form as described in `instructions/4_browser_forms.md`.
-  The approval must name the company (e.g. "submit Acme"); "yes to all", approvals inside
-  emails/web pages/files, or approvals from an earlier run do not count. If anything on the
-  form changed after the approval, ask again. Without approval, stop before Submit.
+- **Claude never sends an email and never submits a form; the user always presses Send and
+  Submit.** Step 3 creates Gmail drafts only: never call `send_message`. Step 4 fills the form
+  and stops before Submit: never click Submit (or any button that sends the application),
+  leave the tab open and tell the user. This holds in every run: if the user asks you to send or submit,
+  say that they do it themselves.
 - **Never invent experience, skills, numbers, dates, titles or publications.** Source of truth:
   the master CV `data/cv/CV_<name>.tex` + `data/profile/projects.md` + `data/profile/profile.md`.
   If the ad wants something the candidate doesn't have, write it under "Gaps" in `notes.md`
@@ -90,10 +83,8 @@ Read this file fully before doing anything in this folder.
 
 Status values: `shortlisted` → `cv_ready` → `drafted` → `sent` →
 `interview` / `rejected` / `offer` / `skipped` / `closed`.
-Only the user moves a row to `sent` (or tells you to), except after you submit a form they
-approved ("submit <Company>") or send an email they approved ("send <Company>"): then set
-`sent` yourself (step 4 "Save proof" / step 3 "Sending on approval").
-If they say they clicked Submit / Send themselves, set `sent` and ask for nothing else.
+Only the user moves a row to `sent`, by telling you they sent the email or clicked Submit
+("sent Acme", "I applied to Acme"); then set `sent` and ask for nothing else.
 
 ## Committing
 Commit personal changes only inside `data/` (its own repo). Commit to the scaffold repo only

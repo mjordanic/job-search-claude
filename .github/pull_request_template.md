@@ -11,4 +11,4 @@
 - [ ] Nothing from `data/` is included.
 - [ ] `tests/run_tests.sh` passes (and a test is added for a script fix).
 - [ ] `CLAUDE.md`, the playbooks and the README still agree with each other.
-- [ ] Nothing accesses linkedin.com, and the approval rules ("send <Company>" / "submit <Company>") are unchanged or stricter.
+- [ ] Nothing accesses linkedin.com, and Claude still never sends an email or clicks Submit.

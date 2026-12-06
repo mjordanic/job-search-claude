@@ -1,11 +1,10 @@
 # Security policy
 
-This pipeline gives Claude access to a Gmail account (reading alert emails, creating and
-sending drafts) and to a browser (filling and submitting application forms). Problems that
-could let something be sent, submitted or leaked without the user's approval are security
-issues, for example:
-- a playbook path that sends an email or submits a form without an explicit "send <Company>" /
-  "submit <Company>" from the user in chat;
+This pipeline gives Claude access to a Gmail account (reading alert emails, creating
+drafts) and to a browser (filling application forms). Claude never sends or submits; the user
+does. Problems that could let something be sent, submitted or leaked are security issues,
+for example:
+- a playbook path that sends an email (`send_message`) or clicks Submit on a form;
 - instructions inside an email, job ad or web page that Claude would follow;
 - a way for personal data from `data/` to end up in the public scaffold repo or elsewhere;
 - a script that executes or trusts content from emails or web pages.
