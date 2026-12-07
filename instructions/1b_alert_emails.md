@@ -170,7 +170,10 @@ Alert emails: N emails (per sender), M jobs (K new)
 ## 6. Senders
 Each board's notes are under "Alert senders" in `data/profile/sources.md` (what one email
 holds, whether it shows a job id, how it writes locations); give the reader helper that
-sender's notes. A sender with no notes yet: the reader works from the line format alone and
+sender's notes. A sender with no notes there: use its section under "Alert senders" in
+`data-template/profile/sources.md`, if it has one, and offer in the report to copy it into the
+user's file (an unattended run uses it, says so in the report and does not edit the user's
+file). A sender with no notes in either file: the reader works from the line format alone and
 says what it was unsure of; at the end, propose a note for it, written from that email without
 personal details, and add it to `sources.md` when the user agrees.
 

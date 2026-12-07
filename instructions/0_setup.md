@@ -43,12 +43,13 @@ is not yet available in this session, with the README step that adds it: the Gma
 Only when `data/profile/sources.md` is missing or has no rows beyond the three standard ones,
 and has no `Extra sources: declined` line. Ask for field, location and work mode (if the
 profile does not already say). Propose 8–15 sources that fit: national and field-specific
-boards, their alert emails, employers' careers pages, feeds. Try each once (does it answer?
-does it have a feed? is it alert-email only?) with WebFetch, or a helper on the profile's
-`reader` model for a page that needs the browser (never this conversation), then write the
-table in `sources.md` with the user: one row per source, how to read it, and notes (search
-terms, what worked). For each alert-email board, add the sender's notes under "Alert senders"
-once a real email has been read. If the user keeps only the standard rows, write the line
+boards, their alert emails, employers' careers pages, feeds. Helpers on the profile's `reader`
+model try each once (does it answer? has it a feed? is it alert-email only?) and return one
+line per source; this conversation reads no source pages or alert emails (without helpers, do
+it yourself). Then write the table in `sources.md` with the user: one row per source, how to
+read it, and notes (search terms, what worked). For each alert-email board, add the sender's
+notes under "Alert senders" once a `reader` helper has read a real email and returned them in
+one line, without personal details. If the user keeps only the standard rows, write the line
 `Extra sources: declined` into `sources.md` so setup is not offered again.
 
 ## 6. Report

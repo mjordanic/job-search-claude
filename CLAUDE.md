@@ -98,10 +98,10 @@ session for the next step next time.
 - **Never use `update_draft` on a draft with attachments**: it silently removes them. To change
   such a draft, delete it and create a new one with the same files (`instructions/3_draft_and_notify.md`).
 - **No template placeholders go out.** Before a draft, form or answer is reported as ready,
-  delete the files the channel does not use (cover letter when step 2 section 4 did not apply,
-  i.e. the ad asks for none and the channel is not email; `answers.md` when there is no form
-  or questions), then run `scripts/check_placeholders.py` on the
-  application folder (it flags `{{…}}`, "Your Name", example.com, `PARAGRAPH n`, `TODO`, leftover comments in `email.md`) and fix everything it finds.
+  run `scripts/check_placeholders.py` (it flags `{{…}}`, "Your Name", example.com,
+  `PARAGRAPH n`, `TODO`, leftover comments in `email.md`) and fix everything it finds. Step 2,
+  section 7 says what it runs on and which unused template files are deleted first; a partial
+  request deletes nothing.
 - **Skip anything matching the hard filters** in `data/profile/profile.md` (e.g. not remote).
 - Keep `data/applications.csv` up to date after every step (it is the single source of status).
 - The user handles CAPTCHAs, account creation, passwords and sign-in codes themselves.
@@ -120,7 +120,8 @@ session for the next step next time.
 Status values: `shortlisted` → `cv_ready` → `drafted` → `sent` →
 `interview` / `rejected` / `offer` / `skipped` / `closed`.
 Only the user moves a row to `sent`, by telling you they sent the email or clicked Submit
-("sent Acme", "I applied to Acme"); then set `sent` and ask for nothing else.
+("sent Acme", "I applied to Acme"); then set `status=sent`, `date_sent` = today and
+`next_action` = "follow up in 7 days if no reply", and ask for nothing else.
 
 ## Committing
 Commit personal changes only inside `data/` (its own repo). Commit to the scaffold repo only

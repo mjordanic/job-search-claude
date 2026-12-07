@@ -32,8 +32,10 @@ The rules Claude follows are in `CLAUDE.md`. The most important ones:
 - **Claude never sends or submits.** It prepares Gmail drafts and filled forms; you press Send
   and Submit, then tell it ("sent Acme") so it can update the tracker.
 - **No LinkedIn scraping.** LinkedIn jobs come in only through alert emails.
-- `.claude/settings.json` also blocks the Gmail send, reply, forward and `update_draft` tools
-  and fetching linkedin.com, so these rules hold even if a model ignores the text.
+- `.claude/settings.json` adds a partial safety net: it blocks the claude.ai Gmail connector's
+  send, reply, forward and `update_draft` tools, WebFetch on linkedin.com and lnkd.in, and
+  plain `curl`/`wget` commands naming linkedin.com. The browser and every other route rely on
+  the written rules alone.
 - **No guessed email addresses**, and links are always plain (no tracking/redirect wrappers).
 
 ## Who this is for
@@ -64,7 +66,7 @@ The rules Claude follows are in `CLAUDE.md`. The most important ones:
 ```
 job-search-claude/            ← this repo (public scaffold)
 ├── CLAUDE.md                 ← rules Claude reads first, every time
-├── .claude/settings.json     ← default model for your conversation; blocks sending and LinkedIn
+├── .claude/settings.json     ← default model; denies Gmail send tools and some LinkedIn fetching
 ├── instructions/             ← step-by-step playbooks (0_setup.md only when something is missing)
 ├── scripts/
 │   ├── init_data.sh          ← creates your private data/ folder
@@ -352,10 +354,12 @@ To change a model:
   `data/profile/profile.md` (`haiku`, `sonnet`, `opus` or `fable`), or tell Claude: "use sonnet
   for tailoring from now on". It is your data, so `git pull` never changes it.
 - **A helper, once:** say it. "Apply to #12; use Sonnet for the tailoring."
-- **Your conversation, now:** `/model opus` (or another). It is saved in your own settings.
-- **Your conversation, from the start:** `claude --model opus`, or `"model": "opus"` in
-  `.claude/settings.local.json` (yours, git-ignored). The shipped `.claude/settings.json`
-  sets Sonnet; an `ANTHROPIC_MODEL` environment variable, `--model` or `/model` win over it.
+- **Your conversation, now:** `/model opus` (or another). It lasts for this session: the next
+  start in this folder uses the project's setting again.
+- **Your conversation, from the start:** `claude --model opus` for one start, or for good
+  `"model": "opus"` in `.claude/settings.local.json` (yours, git-ignored). The shipped
+  `.claude/settings.json` sets Sonnet; an `ANTHROPIC_MODEL` environment variable, `--model` or
+  `/model` win over it.
 - **Every helper at once:** the environment variables `CLAUDE_CODE_SUBAGENT_MODEL=<model>`
   and `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` put all helpers (readers, tailoring, forms) on one
   model. A blunt switch; the Models section is the precise one.
@@ -398,7 +402,8 @@ git pull            # scaffold updates; data/ is not touched
 `git pull` never changes `data/`. When `data-template/profile/` gains something new, copy it
 into your own files: for example the "Models" section of `profile.md` (without it Claude uses
 the defaults) and the "Alert senders" notes at the end of `sources.md` (step 1b reads each
-board's notes from there).
+board's notes from there; for a board with none it uses the shipped ones and offers to copy
+them).
 If you change the playbooks for yourself, keep those changes in a branch of your clone, or in
 a **private** copy of this repo (create an empty private repository and push your clone to it;
 not a GitHub fork, which stays public). Keep personal details (names, companies, salaries) in

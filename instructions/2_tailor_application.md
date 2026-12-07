@@ -11,12 +11,20 @@ a helper (`instructions/4_browser_forms.md`), JavaScript-only pages to a `reader
   need) and no others; no draft, no form. Write what was left out in `notes.md`. With no such
   limit, do everything the channel needs.
 - **A job already in the tracker** (`python3 scripts/tracker.py show --company "<Company>"`):
-  if its row has a `folder`, work in that folder (add the missing parts) instead of creating a
-  new one.
+  use that row; if it has a `folder`, work in that folder (add the missing parts) instead of
+  creating a new one. If it is already `sent` or `rejected` (or further on), tell the user
+  before preparing anything.
+- **An existing folder:** never delete or overwrite what an earlier run prepared, unless the
+  user asks to change that part: add to `notes.md` and `answers.md`, keep a saved `ad.html`.
+  If the file for a new part is not there, copy it from `data/templates/`, else `templates/`
+  (the CV: from the master in `data/cv/`), name it as the others and fill its `{{…}}` fields.
 - **A job not in the tracker** (a link, a pasted ad, a job found by hand): check it as step 1
   does before preparing anything: `tracker.py dedupe --url … --company … --role … --location …`
   (step 1, procedure 1), the hard filters, and a score with the profile's rubric; then
-  `tracker.py add` it (step 1, procedure 6). A LinkedIn link is never opened: take company and
+  `tracker.py add` it (step 1, procedure 6). A job the user asked for is not dropped as in a
+  search: if `dedupe` says `seen` (only in `data/seen.txt`), add it and continue; if it says
+  `known` or `duplicate`, don't add it: it is a job already in the tracker (above), in the row
+  named. A LinkedIn link is never opened: take company and
   title from the user's message and find the posting on the employer's site or ATS.
 - **A pasted ad:** find the same posting on the employer's site or ATS, for the saved copy and
   the apply channel. If it cannot be found, work from the pasted text, write "ad pasted by the
@@ -73,7 +81,7 @@ as one to apply in ("Pipeline settings"); otherwise in English.
 - **Questions in the ad / form:** as verbatim headings in `answers.md` (section 6), not copied here.
 
 ## 3. Tailor the CV (`CV_<name>_CompanyName.tex`)
-Skip this section, and delete the copied CV, when the channel takes no CV (e.g. a form that
+Skip this section when the channel takes no CV (e.g. a form that
 asks only for a personal statement): put the effort into `answers.md` instead.
 
 For the expected style and depth, look at the latest earlier application in
@@ -157,11 +165,14 @@ needs JavaScript, write "form questions not read" in `notes.md`; the form helper
 questions it finds without an answer, except optional fields with no source.
 
 ## 7. Check, update tracker and report
-First delete the files the chosen channel does not use: `cover_letter_CompanyName.tex`
-(and its PDF) when section 4 did not apply, the copied CV when section 3 was skipped,
-`answers.md` when section 6 did not apply. The
-checks then run only on files that will be used. Run both and fix everything they report
-before calling it ready:
+Is everything the channel needs now in the folder (parts from earlier runs count)?
+- **Yes:** first delete the files the channel does not use and no run has written:
+  `cover_letter_CompanyName.tex` when section 4 did not apply, the copied CV when the channel
+  takes none, `answers.md` when section 6 did not apply. Then check the folder as below.
+- **No** (a partial request): delete nothing, and give both scripts only the files written in
+  this run (not `notes.md`) instead of the folder and globs below.
+
+Run both and fix everything they report before calling it ready:
 ```bash
 scripts/check_placeholders.py data/applications/<folder>   # {{…}}, "Your Name", PARAGRAPH n, TODO, comments in email.md
 scripts/check_links.py data/applications/<folder>/*.pdf data/applications/<folder>/email.md \
@@ -171,9 +182,10 @@ scripts/check_links.py data/applications/<folder>/*.pdf data/applications/<folde
 on `notes.md`. It never reads a PDF: it checks the `.tex` next to it and fails if the PDF is older
 than that `.tex` (rebuild with `scripts/build_pdf.sh`).
 A `TODO` that needs the candidate's input stays, and goes into the report instead.
-Set status `cv_ready` in `data/applications.csv` (also for a partial preparation; `notes.md`
-says what was left out), fill `folder`, `apply_channel`, `contact`:
-`python3 scripts/tracker.py set <id> status=cv_ready folder=data/applications/<folder> apply_channel=<channel> contact="<contact>"`
+Fill `folder`, `apply_channel`, `contact` in `data/applications.csv`:
+`python3 scripts/tracker.py set <id> folder=data/applications/<folder> apply_channel=<channel> contact="<contact>"`
+Add `status=cv_ready` only when everything the channel needs is in the folder and the row is
+`shortlisted` or `skipped`; otherwise the status stays as it is.
 (find the id with `python3 scripts/tracker.py show --company "<Company>"`; a job that is not
 in the tracker yet was added in section 0).
 Report: folder path, score, top 3 matched requirements, gaps, anything that needs their decision.
