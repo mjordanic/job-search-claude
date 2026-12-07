@@ -5,11 +5,12 @@ Goal: a short list of jobs that fit the profile (`data/profile/profile.md`), sco
 ## Sources
 Read `data/profile/sources.md`: it lists where this user's jobs are and how to read each
 source. Work through every row. Always:
-- **Alert emails** (every `alert email:` row): step 1b reads them in its own session, before
-  this one. This step never searches or reads Gmail and does not open the 1b playbook. First
-  run `python3 scripts/alert_emails.py ran-today`; if it does not print `ran today`, tell the
-  user to run 1b in a new session first, and stop unless they say to go on without it this
-  time (a scheduled run goes on and says so in the report). 1b only finds
+- **Alert emails** (every `alert email:` row): step 1b reads them in its own helper or
+  session, before this one. This step never searches or reads Gmail and does not open the 1b
+  playbook. First run `python3 scripts/alert_emails.py ran-today`; if it does not print
+  `ran today`, stop and say that 1b has not run today (a helper says it to the conversation
+  that started it, which runs 1b first), unless you were told to go on without it this time
+  (a scheduled run goes on and says so in the report). 1b only finds
   each alert job on the employer's site. Its `resolved` jobs
   (`python3 scripts/alert_emails.py show resolved`) join the candidate list below, with
   `source=<inbox source>-alert` (e.g. `linkedin-alert`), `url=<external_url>` and the board
@@ -34,9 +35,10 @@ Search terms: build them from the profile's target titles, work mode and locatio
 languages the ads may be written in). Include country-restricted remote roles only if
 `data/profile/profile.md` puts them in scope.
 
-### Triage of long lists (a helper on the cheapest model)
+### Triage of long lists (a helper on the `reader` model)
 For `hn_jobs.py` output, `ats_jobs.py` feeds and any list over about 40 lines, give the list to
-a subagent on the cheapest model (in Claude Code, the Task/Agent tool with e.g. Haiku). Give it
+a subagent on the profile's `reader` model (in Claude Code, the Agent tool with `model` set to
+it; "Models" in `data/profile/profile.md`). Give it
 a short summary of the profile's rules (target titles, work mode and the on-site/hybrid it
 allows, regions, salary floor) and this job: drop a line only on an explicit rule, namely
 on-site or hybrid stated outside what the profile allows; an intern or junior title, or
@@ -50,16 +52,11 @@ with the office days not stated. It appends every dropped line, with a `"drop_re
 counts by reason. You judge the kept lines (procedure step 2); the report gives the counts.
 Without subagents (e.g. Claude Desktop), apply the same rules yourself.
 
-### Setting up the sources
-Only when `data/profile/sources.md` is missing or has no rows beyond the three standard ones,
-and has no `Extra sources: declined` line.
-Before searching, ask the user for their field, location and work mode (if the profile does
-not already say). Propose 8–15 sources that fit: national and field-specific boards, their
-alert emails, employers' careers pages, feeds. Try each once (does it answer? does it have a
-feed? is it alert-email only?), then write the table in `data/profile/sources.md` with the
-user: one row per source, how to read it, and notes (search terms, what worked). If the user
-chooses to keep only the standard rows, write the line `Extra sources: declined` into
-`sources.md` so setup is not offered again.
+### Sources not set up yet
+When `data/profile/sources.md` is missing or has no rows beyond the three standard ones, and
+has no `Extra sources: declined` line, the sources must be set up with the user first
+(`instructions/0_setup.md`, section 5). A helper stops and says so to the conversation that
+started it; a session that talks to the user does that section itself, then searches.
 
 ## Target companies
 Listed in `data/profile/profile.md` ("Target companies"); check each careers page every run
@@ -69,7 +66,7 @@ Listed in `data/profile/profile.md` ("Target companies"); check each careers pag
 Every page you read stays in the conversation and is re-sent on every later turn, so read
 postings as text, ask only for what you need, and open a posting only when its list line
 says it may fit (procedure step 2):
-- **Opening postings is reading work**: give it to a subagent on the cheapest model (a few
+- **Opening postings is reading work**: give it to a subagent on the `reader` model (a few
   postings each) that returns only the fields below, and judge them here. Without subagents
   (e.g. Claude Desktop), read them yourself as below.
 - **WebFetch first**, with a precise question instead of "summarise this page", e.g.
@@ -81,8 +78,12 @@ says it may fit (procedure step 2):
   WebFetch on `https://api.ashbyhq.com/posting-api/job-board/<slug>` with a question about one
   job (by title or URL) returns that job's `descriptionPlain`. If that reply has no text for
   the job, read the Ashby job page in the browser as below.
-- **Browser only when WebFetch gets no ad text** (JavaScript-only pages): read it with
-  `get_page_text`, never with screenshots.
+- **Browser only when WebFetch gets no ad text** (JavaScript-only pages), and **never in this
+  session**: loading the browser tools makes Claude Code send the whole conversation again at
+  the full price. Give such pages to a `reader` helper that loads the browser tools itself
+  (Claude in Chrome: `tabs_create_mcp`, `navigate`, `get_page_text`, in one `ToolSearch`
+  call), reads each page with `get_page_text` (never screenshots) and returns only the fields
+  above. Without subagents, read it in the browser yourself.
 
 ## Posting age
 A judgment, not a fixed cut-off. A job still listed on the employer's own careers page or ATS
@@ -127,29 +128,29 @@ settings", if it gives one) unless the employer still lists the job.
 5. Quick company check (1–2 searches), only for jobs at or above the shortlist threshold: stage /
    funding, size, domain, anything alarming (layoffs, shutdown). Adjust the score if it changes
    the picture. Step 2 researches the company in full anyway.
-6. Write `data/shortlists/YYYY-MM-DD.md`:
+6. Add every scored job to `data/applications.csv` first, so its tracker `id` exists: status
+   `shortlisted` at or above the **shortlist threshold** in `data/profile/profile.md`, else
+   `skipped` with a one-line reason in `notes` (so it is not re-found), one call per job:
+   `python3 scripts/tracker.py add company="<Company>" role="<Role>" url="<url>" source=<source> location_remote="<rules>" company_stage="<stage>" fit_score=<n> status=shortlisted notes="<one line>"`
+   (it prints the new `id`, fills `date_found`, and refuses only a URL that is already in the
+   tracker; if it warns about a row with the same company + role, check that it is not the
+   same job). For every alert-email job added here (shortlisted or skipped), set its inbox row
+   to `promoted`: `python3 scripts/alert_emails.py set <job_id> status=promoted`.
+7. Write `data/shortlists/YYYY-MM-DD.md`, shortlisted jobs only. The `#` is the tracker `id`,
+   so "apply to #12" means the same job on every day:
 
 ```markdown
 # Shortlist YYYY-MM-DD
 | # | Score | Company (stage) | Role | Work mode / location | Salary | Apply via | Link |
 |---|---|---|---|---|---|---|---|
-| 1 | 84 | Acme (Series A, health AI) | Senior AI Engineer | EU remote | €110–130k | Ashby form | url |
+| 12 | 84 | Acme (Series A, health AI) | Senior AI Engineer | EU remote | €110–130k | Ashby form | url |
 
-## 1. Acme: Senior AI Engineer (84)
+## #12 Acme: Senior AI Engineer (84)
 - Why it fits: … (map 3–5 requirements to concrete experience)
 - Gaps / risks: …
 - Work mode / location rules: …
 ```
 
-7. Append rows scoring at least the **shortlist threshold** in `data/profile/profile.md` to
-   `data/applications.csv` with status `shortlisted` (others with status `skipped`, a one-line
-   reason in `notes`, so they're not re-found), one call per job:
-   `python3 scripts/tracker.py add company="<Company>" role="<Role>" url="<url>" source=<source> location_remote="<rules>" company_stage="<stage>" fit_score=<n> status=shortlisted notes="<one line>"`
-   (it fills `id` and `date_found`, and refuses only a URL that is already in the tracker; if
-   it warns about a row with the same company + role, check that it is not the same job).
-   For every alert-email job added here
-   (shortlisted or skipped), set its inbox row to `promoted`:
-   `python3 scripts/alert_emails.py set <job_id> status=promoted`.
 8. Last, after the shortlist is written, remember the candidates you judged so the next run
    drops the ones you passed over. For each candidate you actually judged (opened, or
    dismissed from the line itself as clearly off-profile), write one line containing just
@@ -160,7 +161,7 @@ settings", if it gives one) unless the employer still lists the job.
    `python3 scripts/tracker.py seen data/shortlists/YYYY-MM-DD_dropped.jsonl`
    (appends their URLs to `data/seen.txt`; delete that file to see every job again).
    Candidates you did not get to stay out of it and show up again next run.
-9. Report: the top 5 with score, one-line reason, and link; the duplicates dedupe dropped,
+9. Report: the top 5 with tracker `#`, score, one-line reason, and link; the duplicates dedupe dropped,
    each with the earlier tracker row; the triage drop counts by reason. Then one line per source in
    `sources.md`: new / shortlisted / failed (e.g. `remotive: 14 new, 2 shortlisted`); also
    write these lines under `## Sources` at the end of `data/shortlists/YYYY-MM-DD.md`. A source

@@ -59,3 +59,39 @@ As table rows:
 | Employers' careers pages | the target companies in `profile.md`: WebFetch each careers page | large local employers in your field |
 | Web search | `"<title>" <city>` and `"<title>" <city> <language of the ads>` | |
 -->
+
+## Alert senders
+Notes for step 1b, one section per board whose alert emails you get: the `--source` name,
+what one email holds, whether it shows a job id, how it writes locations, anything to watch
+for. Claude adds a section, written from a real email without personal details, when a new
+board's alerts are added. Delete the sections for boards you don't use.
+
+### LinkedIn (`--source linkedin`)
+- Sender: `jobalerts-noreply@linkedin.com`. One email per saved search, a few jobs each.
+- `job_id` = the number in `/jobs/view/<number>/` of that job's links (read it; never open the
+  link). The script builds the clean `https://www.linkedin.com/jobs/view/<id>/` as `board_url`,
+  only for you to click.
+- Each job line has title, company, location and sometimes "Easy Apply" (`easy_apply: true`).
+- In an alert for remote jobs, a location line with only a city or country (e.g. "London")
+  is often the company's office, not a work-mode rule: leave the job `new`; the ad decides.
+- Easy Apply jobs are often only on LinkedIn: `board_only`.
+
+### Wellfound (`--source wellfound`)
+- Sender: `team@hi.wellfound.com`. Subject `New job: <title> at <company>, and N more matches -
+  Wellfound`. The subject names one job, but the body lists **all N + 1**.
+- The body groups jobs under "Your job alerts for: <keywords>", one group per saved alert; put
+  those keywords in each line's `query`. The same job can appear under two alerts, or again
+  in a later email: the script keeps each repeat with a "same job?" note naming the earlier
+  row; settle it from the note.
+- Per job: the title, then `<Company> / <size> Employees`, then
+  `<salary> • <equity> | <locations> | <years> of exp` (salary and equity are often missing),
+  then badges ("Actively Hiring", "Promoted", stage), sometimes an "Our take" paragraph.
+  Take the location from the part between the `|` signs; "Remote" appears there or in the title.
+- **A location without "Remote" (in it or in the title) is on-site** on Wellfound: filter it
+  on the list line against the profile's regions and work mode, with no lookup. The reader
+  gives such a line a `drop_reason` (e.g. "Wellfound on-site: Bengaluru") when that place is
+  outside the profile's regions.
+- **No job ids**: every link is a `links.wellfound.com` tracking redirect. Leave `job_id` out
+  and never open or copy those links.
+- Many early-stage companies post only on Wellfound: `board_only`, reported as "in the
+  Wellfound alert of <date>".
