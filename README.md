@@ -352,7 +352,7 @@ conversation makes Claude Code send the whole conversation again at the full pri
 To change a model:
 
 - **A helper, for good:** edit the line under "Models" at the end of
-  `data/profile/profile.md` (`haiku`, `sonnet`, `opus` or `fable`), or tell Claude: "use sonnet
+  `data/profile/profile.md` (`haiku`, `sonnet` or `opus`), or tell Claude: "use sonnet
   for tailoring from now on". It is your data, so `git pull` never changes it.
 - **A helper, once:** say it. "Apply to #12; use Sonnet for the tailoring."
 - **Your conversation, now:** `/model opus` (or another). It lasts for this session: the next
