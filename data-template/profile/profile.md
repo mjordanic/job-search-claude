@@ -98,7 +98,7 @@ URL, so step 1 lists them with `scripts/ats_jobs.py`.
   > <company>, so there's no payroll or visa setup on your side.
 
 ## Models
-The model each kind of helper runs on (`haiku`, `sonnet`, `opus` or `fable`). Claude passes it
+The model each kind of helper runs on (`haiku`, `sonnet` or `opus`). Claude passes it
 when it starts the helper. Change a line to change that helper for good, or tell Claude
 ("use sonnet for tailoring from now on"). Your own conversation's model comes from
 `.claude/settings.json`; `/model` changes it for one session (README, "Models").
