@@ -58,8 +58,9 @@ The rules Claude follows are in `CLAUDE.md`. The most important ones:
    packs that need extra attachments (certificates: add them to the draft yourself); jobs that
    are not posted online.
 7. **Email:** Gmail only.
-8. **Cost:** about $2 for a search and $1.80 for one application with a web form, in one
-   user's runs ([What it costs](#what-it-costs)).
+8. **Cost:** about $2 for a search and $1.80 for one application with a web form (tailoring
+   about $1.00, eligibility check about $0.09, form helper about $0.43, the preparing session's
+   share of the form step about $0.28), in one user's runs ([What it costs](#what-it-costs)).
 
 ## Repository layout
 
@@ -371,7 +372,8 @@ in its own session; the single-conversation route above has not been measured as
 
 - A search: about $1.90 (alert emails $0.87, search $1.03). The same search in one session on
   Opus, without helpers, cost $5.19.
-- One application with a web form: about $1.80 (tailoring about $1.00, the form helper $0.43).
+- One application with a web form: about $1.80 (tailoring about $1.00, eligibility check about
+  $0.09, form helper about $0.43, the preparing session's share of the form step about $0.28).
   A job the eligibility check stopped before tailoring: $0.06.
 
 Your costs depend on how many alerts, sources and jobs you have.

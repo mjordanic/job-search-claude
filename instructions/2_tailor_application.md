@@ -9,7 +9,8 @@ a helper (`instructions/4_browser_forms.md`), JavaScript-only pages to a `reader
 - **Do only what was asked.** "Only the CV", "only the answers to these questions", "a cover
   letter for Acme", "prepare but don't draft": do those sections (plus section 2, which they
   need) and no others; no draft, no form. Write what was left out in `notes.md`. With no such
-  limit, do everything the channel needs.
+  limit, do everything the channel needs. A part the user explicitly declines for this
+  application ("no cover letter") is not needed: mark it as declined in `notes.md`.
 - **A job already in the tracker** (`python3 scripts/tracker.py show --company "<Company>"`):
   use that row; if it has a `folder`, work in that folder (add the missing parts) instead of
   creating a new one. If it is already `sent` or `rejected` (or further on), tell the user
@@ -22,10 +23,12 @@ a helper (`instructions/4_browser_forms.md`), JavaScript-only pages to a `reader
   does before preparing anything: `tracker.py dedupe --url … --company … --role … --location …`
   (step 1, procedure 1), the hard filters, and a score with the profile's rubric; then
   `tracker.py add` it (step 1, procedure 6). A job the user asked for is not dropped as in a
-  search: if `dedupe` says `seen` (only in `data/seen.txt`), add it and continue; if it says
-  `known` or `duplicate`, don't add it: it is a job already in the tracker (above), in the row
-  named. A LinkedIn link is never opened: take company and
-  title from the user's message and find the posting on the employer's site or ATS.
+  search: if `dedupe` says `known` or `duplicate`, don't add it: it is a job already in the
+  tracker (above), in the row named. If it says `seen` (the URL is in `data/seen.txt`; company +
+  role were not checked), run `tracker.py show --company "<Company>"`: use a row for the same
+  role as above; only when there is none, add the job and continue. A LinkedIn link is never
+  opened: take company and title from the user's message and find the posting on the
+  employer's site or ATS.
 - **A pasted ad:** find the same posting on the employer's site or ATS, for the saved copy and
   the apply channel. If it cannot be found, work from the pasted text, write "ad pasted by the
   candidate, posting not found" in `notes.md`, and ask the user where to apply.
@@ -165,18 +168,22 @@ needs JavaScript, write "form questions not read" in `notes.md`; the form helper
 questions it finds without an answer, except optional fields with no source.
 
 ## 7. Check, update tracker and report
-Is everything the channel needs now in the folder (parts from earlier runs count)?
+A part is written only when this run or an earlier one wrote it: an untouched template or
+master copy does not count. For a declined part (section 0), delete its unwritten template,
+never a written file. Is every part the channel needs, declined ones aside, now written?
 - **Yes:** first delete the files the channel does not use and no run has written:
   `cover_letter_CompanyName.tex` when section 4 did not apply, the copied CV when the channel
-  takes none, `answers.md` when section 6 did not apply. Then check the folder as below.
-- **No** (a partial request): delete nothing, and give both scripts only the files written in
-  this run (not `notes.md`) instead of the folder and globs below.
+  takes none, `answers.md` when section 6 did not apply. On a form job `email.md` is not a
+  needed part: replace an unwritten one with section 5's "Channel: form" line. Then check the
+  folder as below.
+- **No** (a partial request): delete nothing else, and give both scripts only the files written
+  in this run (not `notes.md`) instead of the folder and globs below.
 
 Run both and fix everything they report before calling it ready:
 ```bash
 scripts/check_placeholders.py data/applications/<folder>   # {{…}}, "Your Name", PARAGRAPH n, TODO, comments in email.md
 scripts/check_links.py data/applications/<folder>/*.pdf data/applications/<folder>/email.md \
-  data/applications/<folder>/answers.md   # redirect/tracking-wrapped links; omit answers.md if deleted
+  data/applications/<folder>/answers.md   # redirect/tracking-wrapped links; omit deleted files
 ```
 `check_links.py` runs only on what leaves the computer (PDFs, `email.md`, `answers.md`), not
 on `notes.md`. It never reads a PDF: it checks the `.tex` next to it and fails if the PDF is older
@@ -184,8 +191,10 @@ than that `.tex` (rebuild with `scripts/build_pdf.sh`).
 A `TODO` that needs the candidate's input stays, and goes into the report instead.
 Fill `folder`, `apply_channel`, `contact` in `data/applications.csv`:
 `python3 scripts/tracker.py set <id> folder=data/applications/<folder> apply_channel=<channel> contact="<contact>"`
-Add `status=cv_ready` only when everything the channel needs is in the folder and the row is
-`shortlisted` or `skipped`; otherwise the status stays as it is.
+Add `status=cv_ready` only when every part the channel needs, declined ones aside, is written
+and the row is `shortlisted` or `skipped`; otherwise the status stays as it is.
 (find the id with `python3 scripts/tracker.py show --company "<Company>"`; a job that is not
 in the tracker yet was added in section 0).
-Report: folder path, score, top 3 matched requirements, gaps, anything that needs their decision.
+Report: folder path, score, top 3 matched requirements, gaps, parts left out or declined,
+anything that needs their decision. When a changed file is already in a Gmail draft or a filled
+form, say so, name the old draft as stale, and offer to recreate the draft or refill the form.

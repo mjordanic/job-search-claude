@@ -100,8 +100,7 @@ session for the next step next time.
 - **No template placeholders go out.** Before a draft, form or answer is reported as ready,
   run `scripts/check_placeholders.py` (it flags `{{…}}`, "Your Name", example.com,
   `PARAGRAPH n`, `TODO`, leftover comments in `email.md`) and fix everything it finds. Step 2,
-  section 7 says what it runs on and which unused template files are deleted first; a partial
-  request deletes nothing.
+  section 7 says what it runs on and which unused template files are deleted first.
 - **Skip anything matching the hard filters** in `data/profile/profile.md` (e.g. not remote).
 - Keep `data/applications.csv` up to date after every step (it is the single source of status).
 - The user handles CAPTCHAs, account creation, passwords and sign-in codes themselves.
