@@ -124,13 +124,15 @@ to the hiring manager.
 
 ## 6. Answers (`answers.md`): when the ad or form asks questions
 Answer each question verbatim-headed, in the candidate's voice, concrete, within any word limit, using
-only true facts. Mark any answer that needs their input with **TODO**.
+only true facts. Mark any answer that needs their input with **TODO**. List an optional field
+with no source (e.g. pronouns, a profile the candidate doesn't have) as "leave empty (optional,
+no source)", so the form helper doesn't return it as a question.
 Answer every question the form asks, not only the ad's. Read them as text when that is cheap:
 the ATS's public API (Greenhouse:
 `https://boards-api.greenhouse.io/v1/boards/<board>/jobs/<id>?questions=true`), or the apply
 page saved with `curl` and searched with `grep` (never read a saved page whole). If the form
 needs JavaScript, write "form questions not read" in `notes.md`; the form helper returns the
-questions it finds without an answer.
+questions it finds without an answer, except optional fields with no source.
 
 ## 7. Check, update tracker and report
 First delete the files the chosen channel does not use: `cover_letter_CompanyName.tex`
