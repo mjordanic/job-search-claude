@@ -25,9 +25,10 @@ a helper (`instructions/4_browser_forms.md`), JavaScript-only pages to a `reader
   `tracker.py add` it (step 1, procedure 6). A job the user asked for is not dropped as in a
   search: if `dedupe` says `known` or `duplicate`, don't add it: it is a job already in the
   tracker (above), in the row named. If it says `seen` (the URL is in `data/seen.txt`; company +
-  role were not checked), run `tracker.py show --company "<Company>"`: use a row for the same
-  role as above; only when there is none, add the job and continue. A LinkedIn link is never
-  opened: take company and title from the user's message and find the posting on the
+  role were not checked), run `python3 scripts/tracker.py dedupe --company "<Company>"
+  --role "<Role>" --location "<location>"` again without `--url`, and treat `known` or
+  `duplicate` as above; only when it says neither, add the job and continue. A LinkedIn link is
+  never opened: take company and title from the user's message and find the posting on the
   employer's site or ATS.
 - **A pasted ad:** find the same posting on the employer's site or ATS, for the saved copy and
   the apply channel. If it cannot be found, work from the pasted text, write "ad pasted by the
@@ -169,7 +170,8 @@ questions it finds without an answer, except optional fields with no source.
 
 ## 7. Check, update tracker and report
 A part is written only when this run or an earlier one wrote it: an untouched template or
-master copy does not count. For a declined part (section 0), delete its unwritten template,
+master copy does not count, except that a CV the user asks to send unchanged counts as written,
+and its PDF is built. For a declined part (section 0), delete its unwritten template,
 never a written file. Is every part the channel needs, declined ones aside, now written?
 - **Yes:** first delete the files the channel does not use and no run has written:
   `cover_letter_CompanyName.tex` when section 4 did not apply, the copied CV when the channel
