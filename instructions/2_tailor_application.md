@@ -132,7 +132,7 @@ the ATS's public API (Greenhouse:
 `https://boards-api.greenhouse.io/v1/boards/<board>/jobs/<id>?questions=true`), or the apply
 page saved with `curl` and searched with `grep` (never read a saved page whole). If the form
 needs JavaScript, write "form questions not read" in `notes.md`; the form helper returns the
-required questions it finds without an answer.
+questions it finds without an answer, except optional fields with no source.
 
 ## 7. Check, update tracker and report
 First delete the files the chosen channel does not use: `cover_letter_CompanyName.tex`
