@@ -1,9 +1,31 @@
 # Step 2: Research the company and tailor the application
 
-Input: a shortlist entry or a job URL. Output: a complete application folder.
-This session never opens the browser: forms go to a helper (`instructions/4_browser_forms.md`).
+Input: a tracker `#`, a shortlist entry, a job URL, a pasted ad or a company name. Output: an
+application folder with the parts asked for. This session never opens the browser: forms go to
+a helper (`instructions/4_browser_forms.md`), JavaScript-only pages to a `reader` helper
+(step 1, "Reading postings").
 
-## 0. Can the candidate apply?
+## 0. Which job, and which parts
+- **Do only what was asked.** "Only the CV", "only the answers to these questions", "a cover
+  letter for Acme", "prepare but don't draft": do those sections (plus section 2, which they
+  need) and no others; no draft, no form. Write what was left out in `notes.md`. With no such
+  limit, do everything the channel needs.
+- **A job already in the tracker** (`python3 scripts/tracker.py show --company "<Company>"`):
+  if its row has a `folder`, work in that folder (add the missing parts) instead of creating a
+  new one.
+- **A job not in the tracker** (a link, a pasted ad, a job found by hand): check it as step 1
+  does before preparing anything: `tracker.py dedupe --url … --company … --role … --location …`
+  (step 1, procedure 1), the hard filters, and a score with the profile's rubric; then
+  `tracker.py add` it (step 1, procedure 6). A LinkedIn link is never opened: take company and
+  title from the user's message and find the posting on the employer's site or ATS.
+- **A pasted ad:** find the same posting on the employer's site or ATS, for the saved copy and
+  the apply channel. If it cannot be found, work from the pasted text, write "ad pasted by the
+  candidate, posting not found" in `notes.md`, and ask the user where to apply.
+- **A company name only:** list its open jobs (`scripts/ats_jobs.py` when it has a known ATS
+  board, else its careers page), propose the ones that fit the profile with a one-line reason
+  each, and stop: the user picks before anything is prepared.
+
+## 0b. Can the candidate apply?
 Before creating the folder, compare the ad's location, work-mode and eligibility rules (e.g. a
 list of countries) with the profile. If the candidate's country or work mode is not eligible
 and the profile does not say what to do, ask before tailoring; in an unattended run, don't
@@ -149,8 +171,9 @@ scripts/check_links.py data/applications/<folder>/*.pdf data/applications/<folde
 on `notes.md`. It never reads a PDF: it checks the `.tex` next to it and fails if the PDF is older
 than that `.tex` (rebuild with `scripts/build_pdf.sh`).
 A `TODO` that needs the candidate's input stays, and goes into the report instead.
-Set status `cv_ready` in `data/applications.csv`, fill `folder`, `apply_channel`, `contact`:
+Set status `cv_ready` in `data/applications.csv` (also for a partial preparation; `notes.md`
+says what was left out), fill `folder`, `apply_channel`, `contact`:
 `python3 scripts/tracker.py set <id> status=cv_ready folder=data/applications/<folder> apply_channel=<channel> contact="<contact>"`
-(find the id with `python3 scripts/tracker.py show --company "<Company>"`; for a job that is not
-in the tracker yet, `python3 scripts/tracker.py add …` first, as in step 1).
+(find the id with `python3 scripts/tracker.py show --company "<Company>"`; a job that is not
+in the tracker yet was added in section 0).
 Report: folder path, score, top 3 matched requirements, gaps, anything that needs their decision.

@@ -11,13 +11,14 @@ Use **Claude in Chrome**, in the browser named under "Pipeline settings" in
 
 ## Who fills the form
 The first time a session loads the browser tools, Claude Code sends the whole conversation
-again at the full cache-write price. So the session that prepared the application never opens
-the browser:
-- With subagents (Claude Code): give each form to a helper on the mid-tier model (e.g.
-  Sonnet), one form at a time: "Follow `instructions/4_browser_forms.md` for
+again at the full cache-write price. So neither the user's own conversation nor the session
+that prepared the application ever opens the browser, also when the user asks for one form
+directly:
+- With subagents (Claude Code): give each form to a helper on the profile's `forms` model
+  ("Models" in `data/profile/profile.md`), one form at a time: "Follow `instructions/4_browser_forms.md` for
   `data/applications/<folder>`, form `<URL>`. Return the hand-over message and every question
   you left empty, verbatim, with its options, except optional fields with no source."
-- Without subagents (e.g. Claude Desktop): fill forms in a new session on the mid-tier model,
+- Without subagents (e.g. Claude Desktop): fill forms in a new session on that model,
   and load the browser tools before reading anything else.
 
 Load all the browser tools a form needs at once (in Claude Code, one `ToolSearch` call naming

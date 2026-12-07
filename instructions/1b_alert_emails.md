@@ -1,15 +1,17 @@
 # Step 1b: job-alert emails → jobs found on the employer's site
 
-Runs before step 1, in its own session: start a new session (or `/clear`) after this step,
-before step 1. Every turn re-reads the whole conversation, so email text left here is paid for
-again on every step-1 turn; step 1 reads only what this step leaves in `data/alerts/`. This
+Runs before step 1, in its own helper on the profile's `search` model (Claude Code) or its own
+session (without helpers): never in the same context as step 1. Every turn re-reads the whole
+conversation, so email text left here would be paid for again on every step-1 turn; step 1
+reads only what this step leaves in `data/alerts/`. This
 step only finds each alert job on the employer's own careers page or applicant-tracking board
 (ATS); step 1 scores, shortlists and records the `resolved` ones (section 4).
 
 Large boards (LinkedIn, Indeed, StepStone, Glassdoor, Wellfound, ...) refuse automated
 reading, but they all send saved-search alert emails. We read **only the email**, then find
 each job off the board. The senders are the `alert email: from:<sender>` rows of
-`data/profile/sources.md`; each board's specifics are in section 6.
+`data/profile/sources.md`; each board's specifics are its notes under "Alert senders" in the
+same file (section 6).
 
 - **Claude never opens, fetches, searches or browses linkedin.com** (not the job links in
   the email, not "See all jobs", not with the browser). Other boards' links in alert emails
@@ -38,13 +40,13 @@ but were never processed), run once with `newer_than:7d` instead of `is:unread`.
 ## 2. Ingest each new email
 **Read each email in a subagent, not in this conversation.** An alert body is 85–90% tracking
 links (4–15k tokens per email), and whatever this conversation reads it re-reads on every later
-turn. This session runs on the mid-tier model (it judges and checks hard filters); give one
-or two emails to each subagent on the cheapest model (in Claude Code, the Task/Agent tool with
-e.g. Haiku; more emails per subagent make its own context long and dear), with a short summary
+turn. This session runs on the `search` model (it judges and checks hard filters); give one
+or two emails to each subagent on the profile's `reader` model (in Claude Code, the Agent tool
+with `model` set to it; more emails per subagent make its own context long and dear), with a short summary
 of the profile's rules (target titles, work mode, regions) and this job: read message
 `<message_id>` with `get_message` (plain text), write one compact line per job to
 `data/alerts/incoming/<message_id>.jsonl`, following only the line format below and the
-sender's notes in section 6, add a `drop_reason` to a line that clearly breaks one of those
+sender's notes (section 6), add a `drop_reason` to a line that clearly breaks one of those
 rules (as the line states it, e.g. "on-site Berlin", "internship"), and reply with only the
 number of jobs written and any line it was unsure of. The subagent never opens a link from the
 email and does not run `ingest`, judge duplicates or set any status; this session does those. Then check the file's count against the email's subject or the subagent's reply. Where
@@ -55,7 +57,7 @@ Each line, in `data/alerts/incoming/<message_id>.jsonl`:
 ```json
 {"job_id": "1234567890", "title": "Senior Data Scientist", "company": "Acme", "location": "Austin, TX (Remote)", "easy_apply": false, "query": "data scientist"}
 ```
-- `job_id`: the board's own job id, only where section 6 says the email shows one. Otherwise
+- `job_id`: the board's own job id, only where the sender's notes say the email shows one. Otherwise
   leave it out; the script keys the job by company + title.
 - `location`: everything the email says about place and work mode, as written.
 - `easy_apply` and `query` are optional. Give `query` per line when one email groups jobs
@@ -66,8 +68,8 @@ Each line, in `data/alerts/incoming/<message_id>.jsonl`:
 
 Then:
 `python3 scripts/alert_emails.py ingest data/alerts/incoming/<message_id>.jsonl --source <sender name> --message-id <id> --alert-date YYYY-MM-DD --query "<alert keywords>"`
-(`<sender name>` is the short name of section 6: `linkedin`, `wellfound`, ... or the board's
-name in lower case.)
+(`<sender name>` is the `--source` name in the sender's notes, e.g. `linkedin`, or the
+board's name in lower case.)
 
 The script does not add a job whose board `job_id` is already in the inbox, and records the
 message as processed. A job whose company + title (case and punctuation ignored) match a row
@@ -88,10 +90,8 @@ new location or work mode) treat it as a new job. **You** also read each job's l
 `python3 scripts/alert_emails.py set <job_id> status=filtered notes="<reason>"`
 (`<job_id>` as `pending` prints it, e.g. `wellfound:acme-ml-engineer`).
 When the location line is not enough to decide, leave the job `new`; section 3 checks the real ad.
-That includes a job from a LinkedIn alert for remote jobs whose location line shows only a
-city or country (e.g. "London"): LinkedIn often shows the company's office there, not a
-work-mode rule, so leave it `new` and let the ad decide. Other boards differ: see their notes
-in section 6 (on Wellfound such a line means on-site).
+Boards write locations differently (a city alone can be an office or an on-site rule): follow
+the sender's notes.
 
 Check the ingested count against the email's subject or the subagent's reply once per run;
 do not open the email body for this (unless you read the email yourself because subagents
@@ -115,13 +115,14 @@ Never archive, label-move or delete alert emails (leave the mailbox as it is).
 Only after section 2 is done for every email: the duplicates are `skipped` and every job the
 list line already rules out (title, level, location, work mode, hard filters) is `filtered`,
 so no lookup is spent on them. `python3 scripts/alert_emails.py pending` lists the jobs still
-`new`. The lookups (steps 1–3 below) are reading work: give them to subagents on the cheapest
-model, a few jobs each, that return for each job the URL found (or none, or the several
+`new`. The lookups (steps 1–3 below) are reading work: give them to subagents on the profile's
+`reader` model, a few jobs each, that return for each job the URL found (or none, or the several
 candidates) and the ad's location rules, apply channel and any sentence about the hard filters
 below, quoted. Give each helper these reading rules too: an Ashby ad is read from
 `https://api.ashbyhq.com/posting-api/job-board/<slug>` (WebFetch, asking about the one job), as
 the ad page itself needs JavaScript (if that reply has no text for the job, the helper says so
-and this session reads the page in the browser, as `instructions/1_find_jobs.md` describes); and
+and this session gives the page to a browser reader, as `instructions/1_find_jobs.md`
+"Reading postings" describes; this session never loads the browser tools); and
 `python3 scripts/ats_jobs.py <ats>:<slug>` (e.g. `ashby:acme`, `greenhouse:acme`) lists a
 found board's open jobs, which settles a match faster than searching (or run it yourself for
 a slug a helper found). This session decides and
@@ -167,37 +168,11 @@ Alert emails: N emails (per sender), M jobs (K new)
 ```
 
 ## 6. Senders
-Add a section here when a new board's alerts are added to `sources.md`: what one email holds,
-whether it shows a job id, and anything to watch for. Write it from a real email, without
-personal details.
-
-### LinkedIn (`--source linkedin`)
-- Sender: `jobalerts-noreply@linkedin.com`. One email per saved search, a few jobs each.
-- `job_id` = the number in `/jobs/view/<number>/` of that job's links (read it; never open the
-  link). The script builds the clean `https://www.linkedin.com/jobs/view/<id>/` as `board_url`,
-  only for the user to click.
-- Each job line has title, company, location and sometimes "Easy Apply" (`easy_apply: true`).
-- Easy Apply jobs are often only on LinkedIn: `board_only`.
-
-### Wellfound (`--source wellfound`)
-- Sender: `team@hi.wellfound.com`. Subject `New job: <title> at <company>, and N more matches -
-  Wellfound`. The subject names one job, but the body lists **all N + 1**.
-- The body groups jobs under "Your job alerts for: <keywords>", one group per saved alert; put
-  those keywords in each line's `query`. The same job can appear under two alerts, or again
-  in a later email: the script keeps each repeat with a "same job?" note naming the earlier
-  row (section 2); settle it from the note.
-- Per job: the title, then `<Company> / <size> Employees`, then
-  `<salary> • <equity> | <locations> | <years> of exp` (salary and equity are often missing),
-  then badges ("Actively Hiring", "Promoted", stage), sometimes an "Our take" paragraph.
-  Take the location from the part between the `|` signs; "Remote" appears there or in the title.
-- **A location without "Remote" (in it or in the title) is on-site** on Wellfound (unlike
-  LinkedIn's city-only lines, section 2): filter it on the list line against the profile's
-  regions and work mode, with no lookup. The reader gives such a line a `drop_reason` (e.g.
-  "Wellfound on-site: Bengaluru") when that place is outside the profile's regions.
-- **No job ids**: every link is a `links.wellfound.com` tracking redirect. Leave `job_id` out
-  and never open or copy those links.
-- Many early-stage companies post only on Wellfound: `board_only`, reported as "in the
-  Wellfound alert of <date>".
+Each board's notes are under "Alert senders" in `data/profile/sources.md` (what one email
+holds, whether it shows a job id, how it writes locations); give the reader helper that
+sender's notes. A sender with no notes yet: the reader works from the line format alone and
+says what it was unsure of; at the end, propose a note for it, written from that email without
+personal details, and add it to `sources.md` when the user agrees.
 
 ## Tuning the alerts (tell the user when the alerts bring mostly misses)
 - Create alerts for your titles, location and work mode (the target roles, regions and work

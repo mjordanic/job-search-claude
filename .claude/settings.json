@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "model": "sonnet",
+  "permissions": {
+    "deny": [
+      "mcp__claude_ai_Gmail__send_message",
+      "mcp__claude_ai_Gmail__reply",
+      "mcp__claude_ai_Gmail__forward",
+      "mcp__claude_ai_Gmail__update_draft",
+      "WebFetch(domain:linkedin.com)",
+      "WebFetch(domain:*.linkedin.com)",
+      "WebFetch(domain:lnkd.in)",
+      "Bash(curl *linkedin.com*)",
+      "Bash(wget *linkedin.com*)"
+    ],
+    "allow": [
+      "Bash(scripts/init_data.sh)",
+      "Bash(scripts/init_data.sh *)",
+      "Bash(scripts/new_application.sh *)",
+      "Bash(scripts/build_pdf.sh *)",
+      "Bash(scripts/check_links.py *)",
+      "Bash(scripts/check_placeholders.py *)",
+      "Bash(python3 scripts/tracker.py *)",
+      "Bash(python3 scripts/alert_emails.py *)",
+      "Bash(python3 scripts/ats_jobs.py *)",
+      "Bash(python3 scripts/hn_jobs.py)",
+      "Bash(python3 scripts/hn_jobs.py *)"
+    ]
+  }
+}

@@ -96,3 +96,13 @@ URL, so step 1 lists them with `scripts/ats_jobs.py`.
   example sentence for the B2B / country-restricted case:
   > I'm based in <country> (<time zone>) and available as a B2B contractor through
   > <company>, so there's no payroll or visa setup on your side.
+
+## Models
+The model each kind of helper runs on (`haiku`, `sonnet`, `opus` or `fable`). Claude passes it
+when it starts the helper. Change a line to change that helper for good, or tell Claude
+("use sonnet for tailoring from now on"). Your own conversation's model is set by `/model`
+or `.claude/settings.json` (README, "Models").
+- search: sonnet (steps 1b and 1: judging lists, hard filters, scoring; Gmail drafts made on their own)
+- reader: haiku (reads alert emails, job pages and long lists; decides nothing)
+- tailoring: opus (step 2: CV, cover letter, answers, and step 3 drafts for its own jobs)
+- forms: sonnet (step 4: fills one web form in the browser)

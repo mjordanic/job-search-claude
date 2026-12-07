@@ -9,45 +9,60 @@ Read this file fully before doing anything in this folder.
 - **All personal data lives in `data/`**: profile, CV, tracker, applications, shortlists,
   LinkedIn inbox. `data/` is git-ignored here and is the candidate's own private git repo.
   Never copy anything from `data/` into the scaffold, and never commit `data/` here.
-- If `data/` does not exist, stop and tell the user to run `scripts/init_data.sh` (README).
-- If `data/profile/profile.md` still has **TODO** items that a step needs (target roles,
-  hard filters, salary), ask for them before running the step.
+- If `data/` does not exist, or `data/profile/profile.md` still has **TODO** items a request
+  needs (target roles, hard filters, salary), follow `instructions/0_setup.md` with the user first.
 
 ## Always read first
+Whoever does a step reads, before it:
 1. `data/profile/profile.md`: target roles, hard filters, preferences, pipeline settings.
 2. `data/applications.csv`: what has already been found or applied to (never duplicate); query
    and update it with `scripts/tracker.py` instead of reading it whole.
-3. The playbook for the step you are asked to do, in `instructions/`.
+3. The playbook for the step, in `instructions/`.
 
 ## The pipeline
 | Step | Playbook | Output |
 |---|---|---|
-| 1b. Alert emails (every run, in its own session before 1) | `instructions/1b_alert_emails.md` | `data/alerts/inbox.csv`; jobs found on the employer's site (`resolved`) are scored and added in step 1 |
-| 1. Find jobs | `instructions/1_find_jobs.md` | `data/shortlists/YYYY-MM-DD.md`, new rows in `data/applications.csv` (status `shortlisted` or `skipped`) |
+| 0. Setup (when needed) | `instructions/0_setup.md` | `data/`, a filled profile, the master CV, sources |
+| 1b. Alert emails (every search, before 1) | `instructions/1b_alert_emails.md` | `data/alerts/inbox.csv`; jobs found on the employer's site (`resolved`) are scored and added in step 1 |
+| 1. Find jobs | `instructions/1_find_jobs.md` | `data/shortlists/YYYY-MM-DD.md` (`#` = tracker id), new rows in `data/applications.csv` (status `shortlisted` or `skipped`) |
 | 2. Tailor application | `instructions/2_tailor_application.md` | `data/applications/YYYY-MM-DD_Company_Role/` with CV, (cover letter), email, (answers) |
 | 3. Draft & notify | `instructions/3_draft_and_notify.md` | Gmail draft, status `drafted`, notification to the user |
 | 4. Web forms (on request only) | `instructions/4_browser_forms.md` | Form filled and left open before Submit; the user checks it and clicks Submit |
 
-Run each step in its own session (or after `/clear`), 1b before 1: every turn re-reads the
-whole conversation, and the state is in files, so a new session loses nothing. Two
-exceptions: step 3 may follow step 2 in the same session, and the session that tailors never
-opens the browser: forms go to a helper or a new session (`instructions/4_browser_forms.md`).
 Each job has one channel: an email job gets a Gmail draft and no form, a form job a form and
-no draft. When the user asks for several steps at once, do them in order and tell them to
-start a new session for the next step next time. Step 1 never searches or reads Gmail: if 1b has not run today, it tells
-the user to run 1b in a new session first.
+no draft.
 
-**Coordinating with helpers (Claude Code).** The user's own conversation, on the mid-tier
-model, can hand the steps to helpers (subagents) instead of doing them itself:
-- "Run a job search": step 1b, then step 1, each in its own helper on the model the README
-  gives for that step.
-- "Apply to <jobs>": tailoring helpers on the strongest model, 3–5 jobs each (several may run
-  side by side), each doing step 2 and, for email jobs, step 3, and listing its form jobs
-  instead of filling them. After each one reports, start the form helpers yourself, one form
-  at a time (step 4, "Who fills the form"): subagents can be configured so they cannot start
-  their own. A question a form helper returns goes to the tailoring helper that prepared the
-  job (`SendMessage`) to answer in `answers.md`; then send the same form helper back.
-Without subagents (Claude Desktop), the user opens a new conversation per batch of 3–5 jobs.
+## How to work in Claude Code: one conversation, helpers do the steps
+The user's own conversation (the **main conversation**) talks to the user, keeps the tracker
+status and hands each step to a helper (Agent tool), with `model` set from the "Models"
+section of `data/profile/profile.md` (`search`, `reader`, `tailoring`, `forms`; if it has none:
+sonnet, haiku, opus, sonnet). It reads only that section and the tracker rows it needs; the
+helper reads the rest, so name the playbook, the jobs and any limit in the hand-off. It never
+loads the browser tools: a JavaScript-only page goes to a `reader` helper and every form to a
+`forms` helper, each loading them itself. Questions only the user can answer come back here.
+
+| Request (examples) | Who does it | Playbook |
+|---|---|---|
+| "Run a job search" | a `search` helper for 1b, then a new `search` helper for 1 | 1b, 1 |
+| "Read my job alerts" / "search without the alerts today" | one `search` helper | 1b / 1 |
+| "Show the shortlist", "why did #12 score 68?", "skip #12" | main: `tracker.py show`/`set`, `data/shortlists/` | — |
+| "Apply to #12 and Acme", a link, a pasted ad, a company name | `tailoring` helpers, 3–5 jobs each, side by side: step 2, and step 3 for email jobs; they list their form jobs. Then `forms` helpers, one form at a time | 2, 3, 4 |
+| Only a part: "only the CV for #12", "answer these questions for Acme", "prepare, don't draft" | a `tailoring` helper told exactly which parts | 2 (section 0) |
+| "Make the Gmail drafts" for prepared jobs | a `search` helper | 3 |
+| "Fill the form for Acme" | a `forms` helper | 4 |
+| "sent Acme", "submitted Acme" | main: `sent` (below) | 3, 4 |
+| "Acme rejected me", "interview with Acme on Tuesday" | main: `tracker.py set <id> status=rejected` / `interview` (+ `next_action`) | — |
+| "Set me up"; change the profile, sources or (when asked) the master CV | main | 0 |
+
+The main conversation starts every form helper itself (a helper may be unable to start its
+own). A question a form helper returns goes to the tailoring helper that prepared the job
+(`SendMessage`) to answer in `answers.md`; then the same form helper goes back to fill it.
+
+**Without helpers (Claude Desktop):** one step per session (or after `/clear`), 1b before 1:
+every turn re-reads the whole conversation, and the state is in files, so a new session loses
+nothing. Step 3 may follow step 2 in the same session (3–5 jobs); forms get a new session.
+When the user asks for several steps at once, do them in order and tell them to start a new
+session for the next step next time.
 
 ## Hard rules
 - **Claude never sends an email and never submits a form; the user always presses Send and

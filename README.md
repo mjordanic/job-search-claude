@@ -19,6 +19,7 @@ Target companies ──────┘                                          
 
 | Step | Playbook | What Claude does |
 |---|---|---|
+| 0 | `instructions/0_setup.md` | Only when needed: creates `data/`, asks for your profile, converts your CV, sets up your sources |
 | 1b | `instructions/1b_alert_emails.md` | Reads job-alert **emails** from the boards you list (LinkedIn, Wellfound, ...; never linkedin.com) and finds each job on the company's own site |
 | 1 | `instructions/1_find_jobs.md` | Searches the job sources you list in `data/profile/sources.md` (alert emails, boards, your target companies, web search); scores every job against your profile; writes a dated shortlist |
 | 2 | `instructions/2_tailor_application.md` | Researches the company, maps the ad's keywords to your CV, tailors the CV (ATS-friendly, ≤ 2 pages), writes a cover letter / email / answers, and lists your gaps honestly |
@@ -31,6 +32,8 @@ The rules Claude follows are in `CLAUDE.md`. The most important ones:
 - **Claude never sends or submits.** It prepares Gmail drafts and filled forms; you press Send
   and Submit, then tell it ("sent Acme") so it can update the tracker.
 - **No LinkedIn scraping.** LinkedIn jobs come in only through alert emails.
+- `.claude/settings.json` also blocks the Gmail send, reply, forward and `update_draft` tools
+  and fetching linkedin.com, so these rules hold even if a model ignores the text.
 - **No guessed email addresses**, and links are always plain (no tracking/redirect wrappers).
 
 ## Who this is for
@@ -53,15 +56,16 @@ The rules Claude follows are in `CLAUDE.md`. The most important ones:
    packs that need extra attachments (certificates: add them to the draft yourself); jobs that
    are not posted online.
 7. **Email:** Gmail only.
-8. **Cost:** figures per step will be added here once they have been measured. To keep it
-   low, run one step per session and pick the model per step ([Daily use](#daily-use)).
+8. **Cost:** about $2 for a search and $1.80 for one application with a web form, in one
+   user's runs ([What it costs](#what-it-costs)).
 
 ## Repository layout
 
 ```
 job-search-claude/            ← this repo (public scaffold)
 ├── CLAUDE.md                 ← rules Claude reads first, every time
-├── instructions/             ← step-by-step playbooks
+├── .claude/settings.json     ← default model for your conversation; blocks sending and LinkedIn
+├── instructions/             ← step-by-step playbooks (0_setup.md only when something is missing)
 ├── scripts/
 │   ├── init_data.sh          ← creates your private data/ folder
 │   ├── new_application.sh    ← new application folder from templates + master CV
@@ -106,6 +110,10 @@ to run each one. They need only Python 3 (standard library) and can be run by ha
 Run `python3 scripts/<name>.py --help` for the options.
 
 ## Setup (about 20 minutes)
+
+Short way: install the tools (step 1), clone (step 2), start `claude` in the folder and say
+**"Set me up."** Claude creates `data/`, asks for your profile in a few rounds, converts your CV
+and tells you what is still missing (`instructions/0_setup.md`). The steps below do the same by hand.
 
 ### 1. Install
 The scripts are bash and Python: use **macOS or Linux** (on Windows, use WSL).
@@ -176,6 +184,12 @@ Connectors → Gmail. It's used to read job-alert emails and to create drafts.
 Note: the Gmail connector rewrites links in drafts into `google.com/url?q=…` redirects.
 Fix those links in Gmail before you press Send; Claude lists the drafts that contain links.
 
+`.claude/settings.json` denies the connector's `send_message`, `reply`, `forward` and
+`update_draft` tools by name. The names depend on how Gmail was connected: these
+(`mcp__claude_ai_Gmail__…`) are the claude.ai connector's. If yours differ (type `/mcp` or
+`/permissions` in Claude Code to see them), copy the deny rules with your names into
+`.claude/settings.local.json`: a rule that names another tool protects nothing.
+
 ### 6. Optional
 - **Job-alert emails:** on each board you want (LinkedIn, Wellfound, Indeed, StepStone, ...),
   create saved searches with daily email alerts for your titles, location and work mode. If
@@ -187,50 +201,185 @@ Fix those links in Gmail before you press Send; Claude lists the drafts that con
 - **Notifications:** scheduled tasks in Claude Desktop notify the Claude mobile app; a
   Telegram MCP server also works (`instructions/3_draft_and_notify.md`).
 
-## Daily use
+## How to use
 
-Open Claude Code in this folder (or a Claude Desktop chat with the folder connected) and say:
+Open a terminal in the repository folder and start Claude Code:
 
-| You say | Claude does |
-|---|---|
-| "Read my job alerts." | Step 1b → alert jobs found on employers' sites, in `data/alerts/` |
-| "Run a job search." | Step 1 → `data/shortlists/<today>.md` + rows in `data/applications.csv` |
-| "Prepare applications for #1, #3 and #4." | Step 2 for each → `data/applications/<date>_<Company>_<Role>/` |
-| "Prepare an application for <job URL>." | Same, for a job you found yourself |
-| "Apply to #1, #3 and #4." | In Claude Code: steps 2–4 through helpers (tailoring in batches of 3–5, then a draft or a form per job; `CLAUDE.md`) |
-| "Make the Gmail drafts." | Step 3 → drafts with PDFs attached, status `drafted`; you fix each draft's links in Gmail and press Send |
-| "Fill in the form for Acme." | Step 4 → fills the form, **stops before Submit** |
-| "I applied to Acme." / "sent Acme" | After you pressed Send or Submit yourself: marks it `sent`, follow-up in 7 days |
-
-**One step per session.** Start a new session (or type `/clear`) before each step, and run
-1b before 1. Claude re-reads the whole conversation on every turn, so the alert emails read in
-step 1b would otherwise be paid for again on every turn of step 1 (in one measured run that
-was most of step 1's cost). Everything a later step needs is in files (`data/alerts/`, the
-shortlist, the tracker, the application folder), so nothing is lost. Steps 2 and 3 may share
-a session (3–5 jobs per session); forms never run in the session that tailored: a helper, or
-in Claude Desktop a new session, fills them (`instructions/4_browser_forms.md`).
-
-**A model per step.** Guidance, not configuration: in Claude Code you switch with `/model`
-(in Claude Desktop, with the model menu) before the step.
-
-| Step | Model |
-|---|---|
-| 1b (read alert emails) | the mid-tier one (e.g. Sonnet) |
-| 1 (judge lists, score) | the mid-tier one (e.g. Sonnet) |
-| 2 (tailor CV and letter) | the strongest (e.g. Opus): the writing and the "never invent" check matter most here |
-| 3 (Gmail drafts) | the mid-tier one, or step 2's model when it follows step 2 |
-| 4 (forms) | a helper on the mid-tier one; the tailoring session itself never opens the browser |
-
-**Helpers on the cheapest model.** Every subagent that reads pages or emails (alert emails,
-employer-site lookups, job ads, long job lists) runs on the cheapest model (e.g. Haiku),
-except the form helper above and tailoring helpers (step 2, strongest model); only judging, hard-filter decisions and scoring stay in the main
-session, on the model above. The playbooks say which work goes to a helper. Where subagents are not available (e.g. Claude
-Desktop) the main session does that work itself.
-
-Track everything in `data/applications.csv`. Commit your progress in `data/`:
 ```bash
-cd data && git add -A && git commit -m "applications $(date +%F)" && git push
+cd job-search-claude
+claude
 ```
+
+Then say what you want in plain words, in this one conversation. It hands the heavy work to
+helpers (separate Claude sessions it starts itself, each on the model the job needs) and tells
+you what they did. Everything is saved in `data/`, so you can stop at any point and go on in a
+new conversation; a new conversation each day costs less than carrying yesterday's along.
+
+**Claude never sends an email and never submits a form. You press Send and Submit.**
+
+First time, or something is not filled in yet:
+
+> Set me up.
+
+### 1. Search for jobs
+
+> Run a job search.
+
+Claude reads your job-alert emails and finds each job on the employer's own site, then
+searches the sources in `data/profile/sources.md`, scores every job against your profile and
+writes `data/shortlists/<date>.md`. You get the top jobs with their number, score, reason and
+link. On the first search it asks for your field, location and work mode and proposes sources.
+
+Other ways to say it:
+
+> Read my job alerts.
+>
+> Run a job search without the alert emails today.
+>
+> Add https://example.org/jobs to my sources.
+
+May need you: alert jobs that match several postings (you choose), and jobs that exist only
+on the job board (you open those yourself).
+
+### 2. Choose jobs
+
+> Show me today's shortlist.
+>
+> Show everything shortlisted that I have not applied to.
+>
+> Why did #12 score 68? What are the gaps?
+>
+> Skip #14: the office is too far.
+
+The `#` is the job's number in the tracker (`data/applications.csv`), so "#12" means the same
+job on every day. A company name works too.
+
+### 3. Apply
+
+> Apply to #12, #15 and Example Co.
+
+For each job Claude checks that you can apply (country, work mode), researches the company,
+tailors a copy of your CV, writes a cover letter when the ad asks for one or the application
+goes by email, and answers the form's questions. Anything the ad wants and you do not have
+goes into a "Gaps" list, never into the CV. Then:
+
+- **Email job:** a Gmail draft with the PDFs attached. Fix the links in the draft (Gmail's
+  connector wraps them), read it, press Send.
+- **Form job:** the form is filled in your Chrome and left open before Submit. Check it, tick
+  the consent boxes, press Submit.
+
+Then say:
+
+> sent #12
+>
+> submitted Example Co
+
+Give it 3–5 jobs at a time. May need you: a job whose country list leaves yours out; answers
+only you know (marked TODO); CAPTCHAs, accounts and sign-in codes.
+
+### 4. Only a part
+
+> Tailor my CV for #12. No cover letter, no form.
+>
+> Write a cover letter for the Example Co application you prepared.
+>
+> Answer these application questions for Acme, at most 150 words each: "Why us?", "Describe a
+> project you led."
+>
+> Prepare the applications for #12 and #15, but do not draft or fill anything yet.
+
+Later:
+
+> Make the Gmail drafts.
+>
+> Fill in the form for #15.
+
+Claude does only what you asked, in the job's existing folder when there is one, and writes
+what it left out in the folder's `notes.md`.
+
+### 5. A job you found yourself
+
+> Apply to this job: https://jobs.example.org/acme/senior-analyst
+>
+> Prepare an application for this job at Acme: (paste the description)
+>
+> Does Acme have anything open that fits me?
+>
+> I saw "Senior Analyst" at Acme on LinkedIn.
+
+Claude checks it like a searched job (duplicates, hard filters, score) and adds it to the
+tracker first. For a pasted description it looks for the same posting on the company's site
+(for the apply channel); for a company name it lists the open jobs that fit and you pick.
+Claude never opens LinkedIn: give it the company and the title, and it finds the posting on
+the company's own site.
+
+### 6. Afterwards
+
+> Acme invited me to an interview on Tuesday.
+>
+> Example Co rejected me.
+>
+> Add my new project to my profile.
+>
+> Shortlist from 60 points instead of 65.
+
+Save your data when you like:
+`cd data && git add -A && git commit -m "applications $(date +%F)" && git push`.
+
+### What you always do yourself
+
+- Press Send and Submit, and tell Claude afterwards.
+- Fix the links in each Gmail draft before sending.
+- Tick consent boxes; solve CAPTCHAs; create accounts; type passwords and sign-in codes.
+- Read every CV, letter and answer before it goes out.
+
+### Models
+
+| Who | Default | Why |
+|---|---|---|
+| Your conversation | Sonnet | It routes, keeps the tracker and talks to you; Opus rates would buy nothing there |
+| `search`: steps 1b and 1, Gmail drafts on their own | Sonnet | It judges, applies the hard filters and scores, which needs more than Haiku, but writes little |
+| `reader`: alert emails, job pages, long job lists | Haiku | Reading only: it turns a long email or page into a few lines and decides nothing; the `search` helper confirms every drop. Cheap and accurate enough (17 Haiku readers cost $0.30 together in one search) |
+| `tailoring`: CV, cover letter, answers (and the drafts for its own jobs) | Opus | This is what the employer reads, and where "nothing is invented" is checked: quality matters most here |
+| `forms`: one web form at a time | Sonnet | It copies prepared answers only. Haiku was tried on five real forms and left a required field empty while reporting it filled |
+
+Forms and JavaScript-only pages always run in a helper: loading the browser tools into a long
+conversation makes Claude Code send the whole conversation again at the full price.
+
+To change a model:
+
+- **A helper, for good:** edit the line under "Models" at the end of
+  `data/profile/profile.md` (`haiku`, `sonnet`, `opus` or `fable`), or tell Claude: "use sonnet
+  for tailoring from now on". It is your data, so `git pull` never changes it.
+- **A helper, once:** say it. "Apply to #12; use Sonnet for the tailoring."
+- **Your conversation, now:** `/model opus` (or another). It is saved in your own settings.
+- **Your conversation, from the start:** `claude --model opus`, or `"model": "opus"` in
+  `.claude/settings.local.json` (yours, git-ignored). The shipped `.claude/settings.json`
+  sets Sonnet; an `ANTHROPIC_MODEL` environment variable, `--model` or `/model` win over it.
+- **Every helper at once:** the environment variables `CLAUDE_CODE_SUBAGENT_MODEL=<model>`
+  and `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` put all helpers (readers, tailoring, forms) on one
+  model. A blunt switch; the Models section is the precise one.
+
+### What it costs
+
+One user's runs at list prices (December 2026), with the default models, each step then run
+in its own session; the single-conversation route above has not been measured as a whole:
+
+- A search: about $1.90 (alert emails $0.87, search $1.03). The same search in one session on
+  Opus, without helpers, cost $5.19.
+- One application with a web form: about $1.80 (tailoring about $1.00, the form helper $0.43).
+  A job the eligibility check stopped before tailoring: $0.06.
+
+Your costs depend on how many alerts, sources and jobs you have.
+
+### Without helpers (Claude Desktop)
+
+Claude Desktop has no helpers, so do one step per conversation (or `/clear` between steps):
+"Read my job alerts", then "Run a job search", then "Prepare applications for #12, #15 and
+#16" (3–5 jobs; "Make the Gmail drafts" may follow in the same conversation), and each form in
+a new conversation. Pick the model from the table with the model menu before each step. Each
+conversation re-reads itself on every turn, so mixing steps would pay for the alert emails
+again on every turn of the search.
 
 ### Scheduled runs
 In Claude Desktop, create three scheduled tasks, so step 1b, step 1 and the tailoring each get
@@ -246,6 +395,10 @@ a summary."* Your computer must be on. Scheduled runs never send or submit anyth
 ```bash
 git pull            # scaffold updates; data/ is not touched
 ```
+`git pull` never changes `data/`. When `data-template/profile/` gains something new, copy it
+into your own files: for example the "Models" section of `profile.md` (without it Claude uses
+the defaults) and the "Alert senders" notes at the end of `sources.md` (step 1b reads each
+board's notes from there).
 If you change the playbooks for yourself, keep those changes in a branch of your clone, or in
 a **private** copy of this repo (create an empty private repository and push your clone to it;
 not a GitHub fork, which stays public). Keep personal details (names, companies, salaries) in
