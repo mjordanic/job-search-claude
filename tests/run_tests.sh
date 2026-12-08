@@ -319,7 +319,7 @@ check "tracker: dedupe counts duplicates" prints "1 duplicate(s) of a recent tra
 # exception: the row was skipped and the new posting is somewhere else
 printf '%s\n' '{"company": "Example Co", "role": "Analyst", "location": "Remote, EU", "url": "https://example.org/careers/analyst-eu"}' > "$WORK/elsewhere.jsonl"
 check "tracker: dedupe keeps a skipped row's job in another location" test "$("$TR" dedupe "$WORK/elsewhere.jsonl" 2>/dev/null | wc -l)" -eq 1
-check "tracker: dedupe notes the skipped row" prints '"known": "id 2 skipped: US only"' "$TR" dedupe "$WORK/elsewhere.jsonl"
+check "tracker: dedupe notes the skipped row" prints '"known": "id 2 skipped: US only; junior"' "$TR" dedupe "$WORK/elsewhere.jsonl"
 printf '%s\n' '{"company": "Example Co", "role": "Analyst", "location": "us remote", "url": "https://example.org/careers/analyst-us"}' > "$WORK/sameplace.jsonl"
 check "tracker: dedupe drops a skipped row's job in the same location" test "$("$TR" dedupe "$WORK/sameplace.jsonl" 2>/dev/null | wc -l)" -eq 0
 check "tracker: dedupe --url: a recent company + role match exits 1" exits 1 "$TR" dedupe \
@@ -401,7 +401,7 @@ done
 check "tracker: set refuses a bad date_posted" exits 1 "$TR" set 1 date_posted=2026-13-01
 check "tracker: set refuses a bad fit_score" exits 1 "$TR" set 1 fit_score=200
 LONG="$(printf 'x%.0s' $(seq 1 401))"
-for k in requirements summary reasoning; do
+for k in requirements summary; do
   check "tracker: add refuses a too long $k" prints "$k is 401 characters, at most 400" \
     sh -c '"$@" 2>&1' _ "$TR" add "${OPENED[@]}" company=Req role=Role status=shortlisted "$k=$LONG"
   check "tracker: set refuses a too long $k" exits 1 "$TR" set 1 "$k=$LONG"
@@ -421,6 +421,12 @@ check "tracker: add a skipped row with a reason" "$TR" add --list-line "reasonin
   status=skipped date_found=2020-01-01
 check "tracker: a skipped row's reasoning is its known note" prints "skipped: US only" "$TR" dedupe \
   --url https://why.example.org/2 --company Why --role Role
+check "tracker: a long reasoning is accepted" "$TR" add --list-line "reasoning=$LONG" company=Long role=Role status=skipped
+"$TR" add "${OPENED[@]}" "reasoning=good fit" company=Later role=Role status=shortlisted date_found=2020-01-01 >/dev/null 2>&1
+LATER_ID=$("$TR" show --company Later 2>/dev/null | awk 'NR==2 {print $1}')
+"$TR" set "$LATER_ID" status=skipped "notes=user: too junior" >/dev/null 2>&1
+check "tracker: a skipped row's known note keeps both reasoning and notes" prints "skipped: good fit; user: too junior" \
+  "$TR" dedupe --url https://later.example.org/2 --company Later --role Role
 
 # a tracker with the old header gets the new columns on the next write, keeping every value
 M="$(scaffold migrate)"

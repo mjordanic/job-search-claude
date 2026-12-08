@@ -45,8 +45,8 @@ on its list line, never opened, is added with --list-line (status=skipped only) 
 reasoning. Rows already in the tracker, and rows with another status, may leave them blank.
 
 Checked on `add` and `set`, for the values given: line breaks become "; "; date_posted is a
-real date (YYYY-MM-DD) or empty; fit_score is a number from 0 to 100 or empty; requirements,
-summary and reasoning have at most 400 characters (refused, never cut).
+real date (YYYY-MM-DD) or empty; fit_score is a number from 0 to 100 or empty; requirements and
+summary have at most 400 characters (refused, never cut).
 
 A tracker whose header lacks a column gets it on the next write: the columns are then put in
 the order of CLAUDE.md, extra ones last, and every value is kept. Writes go through a temporary
@@ -81,7 +81,7 @@ STATUSES = ("shortlisted", "cv_ready", "drafted", "sent", "interview", "rejected
 DUPLICATE_DAYS = 183  # a company + role match with a row found this recently is a duplicate
 SEARCH_STATUSES = ("shortlisted", "skipped")  # the statuses a search adds
 OPENED_FIELDS = ("requirements", "salary", "eligibility")  # not asked of a --list-line row
-MAX_CHARS = {"requirements": 400, "summary": 400, "reasoning": 400}
+MAX_CHARS = {"requirements": 400, "summary": 400}
 TABLE = {"id": 4, "status": 11, "fit_score": 5, "company": 22, "role": 32, "next_action": 30}
 
 
@@ -159,9 +159,8 @@ def same_as(r: dict) -> str:
 
 
 def describe(r: dict) -> str:
-    # a skipped row's reason is in `reasoning`; rows from before that column have it in `notes`
-    why = (r.get("reasoning") or "").strip() if r.get("status") == "skipped" else ""
-    why = why or (r.get("notes") or "").strip()
+    keys = ("reasoning", "notes") if r.get("status") == "skipped" else ("notes",)
+    why = "; ".join(v for v in ((r.get(k) or "").strip() for k in keys) if v)
     return f"id {r.get('id')} {r.get('status')}" + (f": {why}" if why else "")
 
 
