@@ -41,9 +41,9 @@ Columns and statuses are the ones in CLAUDE.md. Unknown fields and statuses are 
                  authorisation, visa sponsorship, clearance), or "not stated"
 
 Required on `add` of a shortlisted or skipped row: reasoning, and for a job whose posting was
-opened also requirements, salary and eligibility ("not stated" counts as filled). A job dropped
-on its list line, never opened, is added with --list-line (status=skipped only) and needs only
-reasoning. A board_only row (a job found only on a job board, scored from its alert email) needs
+opened also requirements, salary and eligibility ("not stated" counts as filled). A job recorded
+without its posting ever being opened is added with --list-line (status=skipped only) and needs
+only reasoning. A board_only row (a job found only on a job board, scored from its alert email) needs
 only reasoning too. Rows already in the tracker, and rows with another status, may leave them blank.
 
 The url of a board_only row without a board link is a note ("in the Wellfound alert of

@@ -120,7 +120,7 @@ session for the next step next time.
 Status values: `shortlisted` → `cv_ready` → `drafted` → `sent` →
 `interview` / `rejected` / `offer` / `skipped` / `closed`.
 `board_only` (an alert job found only on the job board, scored from the email alone) →
-`shortlisted` / `skipped` once the user pastes its ad, or `closed`.
+`shortlisted` / `skipped` once its ad is read (`instructions/1_find_jobs.md`), or `closed`.
 Only the user moves a row to `sent`, by telling you they sent the email or clicked Submit
 ("sent Acme", "I applied to Acme"); then set `status=sent`, `date_sent` = today and
 `next_action` = "follow up in 7 days if no reply", and ask for nothing else.

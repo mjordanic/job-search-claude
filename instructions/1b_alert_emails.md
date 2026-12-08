@@ -156,11 +156,10 @@ records (step 4). Without subagents, do it yourself. For each job:
 
 ## 4. Hand over to step 1
 Don't score or add anything to `data/applications.csv` here. Step 1
-(`instructions/1_find_jobs.md`, "Alert emails" under "Sources") takes every `resolved` job, scores it with the rubric,
-writes it to the shortlist and `data/applications.csv`, and then sets the inbox row to
-`promoted`. From there on, step 2 (tailoring) uses only the external ad. It also takes every
-`board_only` job, gives it a rough score from the alert email alone and records it
-("Board-only jobs" there).
+(`instructions/1_find_jobs.md`, "Alert emails" under "Sources") takes every `resolved` job,
+records it in `data/applications.csv` and then sets the inbox row to `promoted`. From there on,
+step 2 (tailoring) uses only the external ad. Step 1 also records every `board_only` job, with
+a rough score from the alert email alone ("Board-only jobs" there).
 At the end of every run, also one that found no new emails, run
 `python3 scripts/alert_emails.py mark-run`: step 1 checks it to know 1b ran today.
 
