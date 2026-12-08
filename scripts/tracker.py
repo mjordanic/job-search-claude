@@ -22,8 +22,8 @@ Commands
                       runs drop them. Delete data/seen.txt to see every job again.
   add [--list-line] key=value ...
                       append one row. company, role and status are required; id (next number)
-                      and date_found (today) are filled in. A search row (status shortlisted or
-                      skipped) has further required fields, see below. Refuses a URL that is
+                      and date_found (today) are filled in. A search row (status shortlisted,
+                      skipped or board_only) has further required fields, see below. Refuses a URL that is
                       already in a row; a row with the same company + role is printed as a
                       warning.
   set ID key=value ...
@@ -43,7 +43,11 @@ Columns and statuses are the ones in CLAUDE.md. Unknown fields and statuses are 
 Required on `add` of a shortlisted or skipped row: reasoning, and for a job whose posting was
 opened also requirements, salary and eligibility ("not stated" counts as filled). A job dropped
 on its list line, never opened, is added with --list-line (status=skipped only) and needs only
-reasoning. Rows already in the tracker, and rows with another status, may leave them blank.
+reasoning. A board_only row (a job found only on a job board, scored from its alert email) needs
+only reasoning too. Rows already in the tracker, and rows with another status, may leave them blank.
+
+The url of a board_only row without a board link is a note ("in the Wellfound alert of
+2026-03-01"). A value with spaces and no "://" is such a note, never compared as a URL.
 
 Checked on `add` and `set`, for the values given: line breaks become "; "; date_posted is a
 real date (YYYY-MM-DD) or empty; fit_score is a number from 0 to 100 or empty; requirements,
@@ -77,11 +81,11 @@ FIELDS = [
     "status", "folder", "apply_channel", "contact", "date_drafted", "date_sent", "next_action",
     "notes",
 ]
-STATUSES = ("shortlisted", "cv_ready", "drafted", "sent", "interview", "rejected", "offer",
-            "skipped", "closed")
+STATUSES = ("board_only", "shortlisted", "cv_ready", "drafted", "sent", "interview", "rejected",
+            "offer", "skipped", "closed")
 DUPLICATE_DAYS = 183  # a company + role match with a row found this recently is a duplicate
-SEARCH_STATUSES = ("shortlisted", "skipped")  # the statuses a search adds
-OPENED_FIELDS = ("requirements", "salary", "eligibility")  # not asked of a --list-line row
+SEARCH_STATUSES = ("shortlisted", "skipped", "board_only")  # the statuses a search adds
+OPENED_FIELDS = ("requirements", "salary", "eligibility")  # not asked of an unopened job
 MAX_CHARS = {"requirements": 400, "summary": 400, "reasoning": 400}
 TABLE = {"id": 4, "status": 11, "fit_score": 5, "company": 22, "role": 32, "next_action": 30}
 
@@ -89,7 +93,7 @@ TABLE = {"id": 4, "status": 11, "fit_score": 5, "company": 22, "role": 32, "next
 # ---------------------------------------------------------------- keys
 def url_key(url: str) -> str:
     url = (url or "").strip()
-    if not url:
+    if not url or ("://" not in url and any(c.isspace() for c in url)):  # empty, or a note
         return ""
     parts = urlsplit(url if "://" in url else "https://" + url)
     host = parts.netloc.lower().removeprefix("www.")
@@ -345,7 +349,8 @@ def cmd_add(a: argparse.Namespace) -> int:
     if a.list_line and row["status"] != "skipped":
         sys.exit("--list-line is for a job dropped without opening it: status=skipped only")
     if row["status"] in SEARCH_STATUSES:
-        needed = ("reasoning",) if a.list_line else ("reasoning",) + OPENED_FIELDS
+        unopened = a.list_line or row["status"] == "board_only"
+        needed = ("reasoning",) if unopened else ("reasoning",) + OPENED_FIELDS
         missing = [k for k in needed if not row.get(k, "").strip()]
         if missing:
             sys.exit(f"missing required field(s): {', '.join(k + '=' for k in missing)} "

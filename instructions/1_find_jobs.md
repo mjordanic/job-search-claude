@@ -15,7 +15,8 @@ source. Work through every row. Always:
   (`python3 scripts/alert_emails.py show resolved`) join the candidate list below, with
   `source=<inbox source>-alert` (e.g. `linkedin-alert`), `url=<external_url>` and the board
   link, if any, in `notes`. This step scores, shortlists and records them like every other
-  job (procedure steps 2–7).
+  job (procedure steps 2–7); 1b opened their ads, so each gets a tracker row. Its
+  `board_only` jobs are recorded too ("Board-only jobs").
 - **LinkedIn**: never accessed directly. If the user pastes a LinkedIn link, take company +
   title from their message and find the posting on the company's careers page or ATS board
   (web search `"<Company>" "<Title>" careers`); never open the LinkedIn link.
@@ -106,6 +107,29 @@ board is open, whatever its date. On boards that copy postings from elsewhere, a
 News, skip a posting older than about 30 days (or the number in the profile's "Pipeline
 settings", if it gives one) unless the employer still lists the job.
 
+## Board-only jobs (alert jobs found only on the job board)
+The tracker is the one list of them, status `board_only`. On every search, also one without
+1b, record each inbox row that is still `board_only` (older ones included):
+`python3 scripts/alert_emails.py pending --board-only`
+Judge each **only from what the alert email says** (title, company, location): no search, no
+company check, and never open, fetch or browse the board (linkedin.com, wellfound.com, ...).
+If that line alone hits a hard filter, don't record it:
+`python3 scripts/alert_emails.py set <job_id> status=filtered notes="<which filter>"`.
+Otherwise write the `reasoning` first (format in procedure step 6, at most 400 characters),
+then a rough score with the profile's rubric, and record it, whatever the score:
+`python3 scripts/alert_emails.py record <job_id> reasoning='Fit: …; Gaps: unknown, alert line only; Work mode: … -> open on the board' fit_score=<n>`
+It adds the tracker row (`url` = the inbox's own `board_url`, else "in the <Board> alert of
+<date>"; never a link from an email) and marks the inbox row `promoted`, so a job is recorded
+once. A job the tracker already has is not added; it says which row.
+
+**When the candidate pastes the ad's text** of a `board_only` row (find it with
+`python3 scripts/tracker.py show --company "<Company>"`), score it as usual from that text:
+hard filters, procedure steps 4 and 5, then fill that row instead of adding one:
+`python3 scripts/tracker.py set <id> eligibility='…' salary='…' requirements='…' summary='…' reasoning='…' fit_score=<n> status=<shortlisted|skipped>`
+(plus `location_remote`, `date_posted` and `company_stage` where known; a hard filter makes
+it `skipped`, as in procedure step 3). A shortlisted one goes into today's shortlist. A job
+the candidate says is gone: `status=closed`.
+
 ## Procedure
 1. Don't read `data/applications.csv` in full. Append the scripts' output (`ats_jobs.py`, `hn_jobs.py`) to
    `data/shortlists/YYYY-MM-DD_candidates.jsonl` (`>>`) and drop the jobs seen before:
@@ -123,19 +147,28 @@ settings", if it gives one) unless the employer still lists the job.
    with company, role and location taken from the post's first line (exit 1 if its URL is
    already known or it is a duplicate; exit 0 otherwise, naming any other row with the same
    company + role). That is how a monthly HN repost (new item id) is recognised.
+   A duplicate of a `board_only` row is not dropped when you now have the employer's posting:
+   open and judge it, and fill that row with `tracker.py set` (`url=<posting>`, the board link
+   into `notes`, the fields of step 6, `status=shortlisted` or `skipped`).
 2. **Judge on the list line first.** Triage a long deduplicated list first ("Triage of long
    lists"). Collect 20–40 new candidate postings and judge each from
-   its line in the script output, board list or alert inbox (title, company, location / work
+   its line in the script output or board list (title, company, location / work
    mode, date): drop it there when the title is off-profile, the location or work mode hits a
    hard filter, or it is too old (see "Posting age"). Open the posting itself only for the
    ones that may fit, and extract the field list in "Reading postings". When the line leaves
-   it open, open the posting: never drop a job on a guess.
-3. Drop: duplicates, postings too old (see "Posting age"), anything hitting a **hard filter**.
+   it open, open the posting: never drop a job on a guess. A `resolved` alert job is never
+   dropped here: its ad was already opened in 1b.
+3. Drop duplicates (they have their row already). **Every job whose posting was opened gets a
+   tracker row** (step 6), also when the ad shows it hits a **hard filter** or is too old (see
+   "Posting age"): that one is `skipped`, its `reasoning` names the filter or the age, and it
+   needs no score. Only a job thrown out on its list line alone (step 2) stays out of the
+   tracker; its URL goes to `data/seen.txt` (step 8).
    When remote eligibility is unclear (e.g. "Remote" with no region), keep it, but mark it `remote: unclear`.
    Remote limited to the US or to one European country, if the profile allows it: keep it and mark it
    `remote: <country> only (B2B)`, unless it hits a legal-reason hard filter (citizenship,
    clearance, export control, "no contractors / W-2 only", etc.). Score it like any other remote role.
-4. Score each with the rubric in `data/profile/profile.md`, reasoning first: write the job's
+4. Score each job that is left with the rubric in `data/profile/profile.md`, reasoning first:
+   write the job's
    `reasoning` (format in step 6), then give the score that follows from it, never a score
    justified afterwards. Be honest; a 60 is fine. Deduct
    for employment type (employees only, no contractors, W-2) only when the ad states it,
@@ -144,9 +177,10 @@ settings", if it gives one) unless the employer still lists the job.
    funding, size, domain, anything alarming (layoffs, shutdown). If it changes the picture,
    revise `reasoning` first (still at most 400 characters), then the score and decision that
    follow from it. Step 2 researches the company in full anyway.
-6. Add every scored job to `data/applications.csv` first, so its tracker `id` exists: status
-   `shortlisted` at or above the **shortlist threshold** in `data/profile/profile.md`, else
-   `skipped` (so it is not re-found), one call per job:
+6. Add every job whose posting was opened to `data/applications.csv` first, so its tracker `id`
+   exists: status `shortlisted` at or above the **shortlist threshold** in
+   `data/profile/profile.md`, else `skipped` (so it is not re-found), as is every one that hits
+   a hard filter or is too old (step 3; leave `fit_score` out), one call per job:
    `python3 scripts/tracker.py add company='<Company>' role='<Role>' url='<url>' source=<source> date_posted=<YYYY-MM-DD> location_remote='<where and how>' eligibility='<terms>' salary='<salary>' company_stage='<stage>' requirements='<a; b; c>' summary='<2-3 sentences>' reasoning='Fit: …; Gaps: …; Work mode: … -> <decision>' fit_score=<n> status=<shortlisted|skipped>`
    - `reasoning`, on every row, shortlisted and skipped (at most 400 characters in all):
      write it first; `fit_score` and the decision follow from it. `Fit:` why the job fits
@@ -154,9 +188,9 @@ settings", if it gives one) unless the employer still lists the job.
      `Fit: Python and ML match; Gaps: no dbt; Work mode: remote EU -> apply` or
      `Fit: title only; Gaps: deep SQL; Work mode: on-site -> skip`.
    - `requirements`, `salary` and `eligibility` are required too; write "not stated" where
-     the ad says nothing. A job you record without having opened its posting (dropped on its
-     list line) is added as `tracker.py add --list-line … status=skipped` and needs only
-     `reasoning`.
+     the ad says nothing. A job dropped on its list line alone is not added (step 3); only
+     when the user asks to record a job nobody opened, use
+     `tracker.py add --list-line … status=skipped`, which needs only `reasoning`.
    - Single-quote the values, so `$` and backticks from an ad stay literal (an apostrophe
      inside is written `'\''`).
    - `notes` is for anything else (e.g. the board link), not the skip reason. A closing date
@@ -167,8 +201,11 @@ settings", if it gives one) unless the employer still lists the job.
    it warns about a row with the same company + role, check that it is not the same job. For
    every alert-email job added here (shortlisted or skipped), set its inbox row to
    `promoted`: `python3 scripts/alert_emails.py set <job_id> status=promoted`.
-7. Write `data/shortlists/YYYY-MM-DD.md`, shortlisted jobs only. The `#` is the tracker `id`,
-   so "apply to #12" means the same job on every day:
+   Then record the board-only alert jobs ("Board-only jobs").
+7. Write `data/shortlists/YYYY-MM-DD.md`: the shortlisted jobs, then the board-only jobs
+   recorded in this run, best score first (leave that section out when there are none; all
+   open ones: `python3 scripts/tracker.py show --status board_only`). The `#` is the tracker
+   `id`, so "apply to #12" means the same job on every day:
 
 ```markdown
 # Shortlist YYYY-MM-DD
@@ -180,6 +217,13 @@ settings", if it gives one) unless the employer still lists the job.
 - Why it fits: … (map 3–5 requirements to concrete experience)
 - Gaps / risks: …
 - Work mode / location rules: …
+
+## Open on the board yourself
+Scored from the alert email only. Paste an ad's text to have it scored in full.
+
+| # | Score | Company | Role | Location | Link / alert | Why |
+|---|---|---|---|---|---|---|
+| 14 | 70 | Example Labs | ML Engineer | Remote, EU | in the Wellfound alert of YYYY-MM-DD | title matches; stack unknown |
 ```
 
 8. Last, after the shortlist is written, remember the candidates you judged so the next run
@@ -192,7 +236,8 @@ settings", if it gives one) unless the employer still lists the job.
    `python3 scripts/tracker.py seen data/shortlists/YYYY-MM-DD_dropped.jsonl`
    (appends their URLs to `data/seen.txt`; delete that file to see every job again).
    Candidates you did not get to stay out of it and show up again next run.
-9. Report: the top 5 with tracker `#`, score, one-line reason, and link; the duplicates dedupe dropped,
+9. Report: the top 5 with tracker `#`, score, one-line reason, and link; the board-only jobs
+   recorded (how many, and the best ones, to open on the board); the duplicates dedupe dropped,
    each with the earlier tracker row; the triage drop counts by reason. Then one line per source in
    `sources.md`: new / shortlisted / failed (e.g. `remotive: 14 new, 2 shortlisted`); also
    write these lines under `## Sources` at the end of `data/shortlists/YYYY-MM-DD.md`. A source

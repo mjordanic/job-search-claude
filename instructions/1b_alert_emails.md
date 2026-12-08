@@ -5,7 +5,8 @@ session (without helpers): never in the same context as step 1. Every turn re-re
 conversation, so email text left here would be paid for again on every step-1 turn; step 1
 reads only what this step leaves in `data/alerts/`. This
 step only finds each alert job on the employer's own careers page or applicant-tracking board
-(ATS); step 1 scores, shortlists and records the `resolved` ones (section 4).
+(ATS); step 1 scores, shortlists and records the `resolved` ones, and records the
+`board_only` ones from the email alone (section 4).
 
 Large boards (LinkedIn, Indeed, StepStone, Glassdoor, Wellfound, ...) refuse automated
 reading, but they all send saved-search alert emails. We read **only the email**, then find
@@ -144,17 +145,22 @@ records (step 4). Without subagents, do it yourself. For each job:
 4. Record the result:
    ```
    python3 scripts/alert_emails.py set <job_id> external_url="<url>" apply_channel=<ashby|greenhouse|lever|workable|company-site|email> status=resolved notes="<one line>"
-   python3 scripts/alert_emails.py set <job_id> status=filtered notes="<which hard filter, per the real ad>"
    python3 scripts/alert_emails.py set <job_id> status=board_only notes="not found off <board>"
    ```
+   A job whose real ad hits a hard filter is `resolved` too, with
+   `notes="hard filter: <which one, per the real ad>"`: its ad was opened, so step 1 records it
+   in the tracker as `skipped`. `filtered` is only for jobs ruled out without opening an ad.
    Jobs that are only on the board (LinkedIn Easy Apply, many Wellfound startups) are
-   `board_only`; the report tells the user where to open them themselves.
+   `board_only`; step 1 adds them to the tracker and the shortlist, for the user to open
+   themselves.
 
 ## 4. Hand over to step 1
 Don't score or add anything to `data/applications.csv` here. Step 1
 (`instructions/1_find_jobs.md`, "Alert emails" under "Sources") takes every `resolved` job, scores it with the rubric,
 writes it to the shortlist and `data/applications.csv`, and then sets the inbox row to
-`promoted`. From there on, step 2 (tailoring) uses only the external ad.
+`promoted`. From there on, step 2 (tailoring) uses only the external ad. It also takes every
+`board_only` job, gives it a rough score from the alert email alone and records it
+("Board-only jobs" there).
 At the end of every run, also one that found no new emails, run
 `python3 scripts/alert_emails.py mark-run`: step 1 checks it to know 1b ran today.
 
@@ -162,7 +168,7 @@ At the end of every run, also one that found no new emails, run
 ```
 Alert emails: N emails (per sender), M jobs (K new)
  • duplicates (skipped by ingest): Company – Role – same as tracker #N (status, date)
- • resolved → shortlisted: Company – Role – score – external link
+ • resolved: Company – Role – external link (and the hard filter, if the real ad hit one)
  • board_only (open yourself): Company – Role – board link, or "in the <board> alert of <date>"
  • filtered: X (with the reasons, e.g. region Y, not remote Z, clearance W)
 ```

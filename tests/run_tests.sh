@@ -452,6 +452,73 @@ assert all(new[0][k] == "" for k in added), new
 EOF
 check "tracker: no temp file left by the migration" test -z "$(find "$M/data" -name '.applications.*')"
 
+# board_only: a job found only on a job board, added from its alert email
+B="$(scaffold boardonly)"
+mkdir -p "$B/data"
+cp "$B/data-template/applications.csv" "$B/data/applications.csv"
+BT="$B/scripts/tracker.py"
+NOTE="in the Wellfound alert of 2026-03-01"
+check "board_only: needs only reasoning" "$BT" add company=Solo role=Role status=board_only reasoning=fits "url=$NOTE"
+check "board_only: reasoning is still required" prints "missing required field(s): reasoning=" \
+  sh -c '"$1" add company=Req role=Role status=board_only 2>&1' _ "$BT"
+check "board_only: --list-line is for skipped rows only" exits 1 "$BT" add --list-line reasoning=x company=Req \
+  role=Role status=board_only
+check "board_only: the same alert note on another job is not the same URL" "$BT" add company=Duo role=Role \
+  status=board_only reasoning=fits "url=$NOTE"
+check "board_only: an empty url is accepted" "$BT" add company=Trio role=Role status=board_only reasoning=fits url=
+check "board_only: a second empty url is accepted" "$BT" add company=Quad role=Role status=board_only reasoning=fits url=
+check "board_only: a note is not a known URL for dedupe" "$BT" dedupe --url "$NOTE"
+check "board_only: show filters by it" prints "Duo" "$BT" show --status board_only
+check "board_only: a real URL is still deduplicated" sh -c '"$1" add company=Url role=Role status=board_only \
+  reasoning=fits url=https://jobs.example.org/u/1 && ! "$1" add company=Other role=Other status=board_only \
+  reasoning=fits url=http://www.jobs.example.org/u/1/' _ "$BT"
+check "board_only: set moves it to shortlisted" "$BT" set 1 status=shortlisted
+check "board_only: set can close it" "$BT" set 2 status=closed
+
+# alert_emails.py record: inbox board_only rows reach the tracker once
+BA="$B/scripts/alert_emails.py"
+BINB="$B/data/alerts/inbox.csv"
+cp "$B/data-template/applications.csv" "$B/data/applications.csv"
+echo '{"job_id": "4200000001", "title": "ML Engineer", "company": "Acme", "location": "Remote, EU"}' > "$WORK/b1.jsonl"
+printf '%s\n' '{"title": "AI Engineer", "company": "Example Labs", "location": "Remote"}' \
+  '{"title": "Data Scientist", "company": "Gamma Co", "location": "Remote"}' \
+  '{"title": "AI Engineer", "company": "Example Labs", "location": "Remote"}' > "$WORK/b2.jsonl"
+"$BA" ingest "$WORK/b1.jsonl" --source linkedin --message-id b1 --alert-date 2026-03-01 >/dev/null 2>&1
+"$BA" ingest "$WORK/b2.jsonl" --source wellfound --message-id b2 --alert-date 2026-03-01 >/dev/null 2>&1
+for id in linkedin:4200000001 wellfound:example-labs-ai-engineer wellfound:gamma-co-data-scientist \
+  wellfound:example-labs-ai-engineer-2; do "$BA" set "$id" status=board_only >/dev/null 2>&1; done
+check "record: pending --board-only lists the rows to record" prints "wellfound:gamma-co-data-scientist"$'\t'"Gamma Co" \
+  "$BA" pending --board-only
+check "record: needs reasoning and fit_score" exits 1 "$BA" record linkedin:4200000001 reasoning=fits
+check "record: takes no other field" exits 1 "$BA" record linkedin:4200000001 reasoning=fits fit_score=70 status=sent
+check "record: a refused value leaves the inbox row board_only" sh -c \
+  '! "$1" record linkedin:4200000001 reasoning=fits fit_score=200 && "$1" show board_only | grep -q linkedin:4200000001' _ "$BA"
+check "record: adds a LinkedIn job" "$BA" record linkedin:4200000001 "reasoning=title fits; alert line only" fit_score=70
+check "record: tracker row has the status" prints "status: board_only" "$BT" show 1
+check "record: tracker url is the inbox's board link" prints "url: https://www.linkedin.com/jobs/view/4200000001/" "$BT" show 1
+check "record: tracker row has the alert source" prints "source: linkedin-alert" "$BT" show 1
+check "record: tracker row has the alert location" prints "location_remote: Remote, EU" "$BT" show 1
+check "record: the inbox row is marked promoted" prints "linkedin:4200000001" "$BA" show promoted
+check "record: a second record is refused" exits 1 "$BA" record linkedin:4200000001 reasoning=fits fit_score=70
+check "record: a job without a link gets the alert note" sh -c \
+  '"$1" record wellfound:example-labs-ai-engineer reasoning=fits fit_score=60 && "$2" show 2 | grep -qx "url: $3"' _ \
+  "$BA" "$BT" "$NOTE"
+check "record: another job from the same alert is added too" "$BA" record wellfound:gamma-co-data-scientist reasoning=fits fit_score=50
+check "record: a repeat of a recorded job is not added" prints "not added, same as tracker #2 (board_only, $TODAY)" \
+  "$BA" record wellfound:example-labs-ai-engineer-2 reasoning=fits fit_score=60
+check "record: that repeat is skipped in the inbox" grep -q '^wellfound:example-labs-ai-engineer-2,.*,skipped,' "$BINB"
+check "record: nothing left to record" test -z "$("$BA" pending --board-only 2>/dev/null)"
+check "record: each job is in the tracker once" test "$(tail -n +2 "$B/data/applications.csv" | wc -l)" -eq 3
+# a row left board_only although its job is in the tracker (an interrupted run) is not added twice
+"$BA" set linkedin:4200000001 status=board_only >/dev/null 2>&1
+check "record: a known board link is not added again" prints "not added, same as tracker #1" \
+  "$BA" record linkedin:4200000001 reasoning=fits fit_score=70
+check "record: the tracker is unchanged" test "$(tail -n +2 "$B/data/applications.csv" | wc -l)" -eq 3
+echo '{"title": "AI Engineer", "company": "Example Labs", "location": "Remote"}' > "$WORK/b3.jsonl"
+"$BA" ingest "$WORK/b3.jsonl" --source wellfound --message-id b3 >/dev/null 2>&1
+check "record: a later alert for a recorded job is skipped at ingest" grep -q \
+  "^wellfound:example-labs-ai-engineer-3,.*,skipped,\"same as tracker #2 (board_only, $TODAY)" "$BINB"
+
 # ------------------------------------------------------------------ ats_jobs.py
 AJ="$S/scripts/ats_jobs.py"
 ats() { "$AJ" --from-dir "$FX" "$@" 2>/dev/null; }
