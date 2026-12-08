@@ -271,17 +271,19 @@ check "alerts: old inbox left in place when both exist" test -f "$L2/data/linked
 FX="$REPO/tests/fixtures"
 TR="$S/scripts/tracker.py"
 CSV="$S/data/applications.csv"
-check "tracker: add a row" "$TR" add company=Acme "role=Senior AI Engineer" status=shortlisted \
+# the fields a search must give for a job it opened
+OPENED=(reasoning=fits "requirements=Python; SQL" "salary=not stated" "eligibility=B2B ok")
+check "tracker: add a row" "$TR" add "${OPENED[@]}" company=Acme "role=Senior AI Engineer" status=shortlisted \
   url=https://job-boards.greenhouse.io/acme/jobs/1001 fit_score=80 "notes=remote, EU; B2B ok"
 check "tracker: first id is 1, date_found filled" prints "date_found: $TODAY" "$TR" show 1
 check "tracker: comma in a value survives the CSV" prints "notes: remote, EU; B2B ok" "$TR" show 1
-check "tracker: add refuses the same URL (www., trailing /, utm_ ignored)" exits 1 "$TR" add company=Other \
+check "tracker: add refuses the same URL (www., trailing /, utm_ ignored)" exits 1 "$TR" add "${OPENED[@]}" company=Other \
   role=Other status=shortlisted "url=https://www.job-boards.greenhouse.io/acme/jobs/1001/?utm_source=x"
-check "tracker: add refuses an unknown status" fails "$TR" add company=B role=C status=sent_maybe
-check "tracker: add refuses an unknown field" fails "$TR" add company=B role=C status=skipped colour=red
-check "tracker: add requires company, role, status" fails "$TR" add company=B status=skipped
-check "tracker: second id is 2" "$TR" add "company=Example Co" role=Analyst status=skipped "notes=junior"
-check "tracker: add with an empty id= gets the next id" prints "added id 3:" "$TR" add id= company=Gamma role=Tester \
+check "tracker: add refuses an unknown status" fails "$TR" add "${OPENED[@]}" company=B role=C status=sent_maybe
+check "tracker: add refuses an unknown field" fails "$TR" add "${OPENED[@]}" company=B role=C status=skipped colour=red
+check "tracker: add requires company, role, status" fails "$TR" add "${OPENED[@]}" company=B status=skipped
+check "tracker: second id is 2" "$TR" add --list-line reasoning=junior "company=Example Co" role=Analyst status=skipped "notes=junior"
+check "tracker: add with an empty id= gets the next id" prints "added id 3:" "$TR" add --list-line reasoning=off id= company=Gamma role=Tester \
   status=skipped url=https://gamma.example.org/jobs/1
 check "tracker: set updates fields" "$TR" set 1 status=cv_ready folder=data/applications/x
 check "tracker: set result stored" prints "status: cv_ready" "$TR" show 1
@@ -307,7 +309,7 @@ printf '%s\n' '{"company": "Acme", "role": "Software Engineer", "url": "https://
 check "tracker: dedupe keeps same-title postings with different URLs" \
   test "$("$TR" dedupe "$WORK/same_title.jsonl" 2>/dev/null | wc -l)" -eq 2
 # company + role (case and punctuation ignored) of a row found in the last 183 days: a duplicate
-"$TR" set 2 "notes=US only" location_remote="US remote" >/dev/null 2>&1
+"$TR" set 2 "reasoning=US only" location_remote="US remote" >/dev/null 2>&1
 printf '%s\n' '{"company": "EXAMPLE CO", "role": "analyst", "url": "https://example.org/careers/analyst-eu"}' > "$WORK/similar.jsonl"
 check "tracker: dedupe drops a recent company + role match" test "$("$TR" dedupe "$WORK/similar.jsonl" 2>/dev/null | wc -l)" -eq 0
 check "tracker: dedupe names the recent row it duplicates" prints "same as tracker #2 (skipped, $TODAY)" \
@@ -329,19 +331,19 @@ check "tracker: dedupe --url --location: skipped row, other location is new" pri
 check "tracker: dedupe --url: shortlisted row, other location is still a duplicate" exits 1 "$TR" dedupe \
   --url https://acme.example.org/careers/senior-ai-engineer --company Acme --role "Senior AI Engineer" --location Berlin
 # an older row is not a duplicate: the job stays, with a note naming it
-"$TR" add company=Initech "role=Data Engineer" status=skipped date_found=2020-01-01 url=https://initech.example.org/1 >/dev/null 2>&1
+"$TR" add --list-line reasoning=off company=Initech "role=Data Engineer" status=skipped date_found=2020-01-01 url=https://initech.example.org/1 >/dev/null 2>&1
 printf '%s\n' '{"company": "Initech", "role": "Data Engineer", "url": "https://initech.example.org/2"}' > "$WORK/old.jsonl"
 check "tracker: dedupe keeps a match with a row older than 183 days" test "$("$TR" dedupe "$WORK/old.jsonl" 2>/dev/null | wc -l)" -eq 1
 check "tracker: dedupe notes the older row" prints '"known": "id ' "$TR" dedupe "$WORK/old.jsonl"
 check "tracker: dedupe --url: older row match is new, named" prints "new; same company + role as id" "$TR" dedupe \
   --url https://initech.example.org/2 --company Initech --role "Data Engineer"
-check "tracker: add accepts a company + role match with another URL" "$TR" add company=ACME \
+check "tracker: add accepts a company + role match with another URL" "$TR" add --list-line reasoning=off company=ACME \
   "role=senior ai-engineer" status=skipped url=https://acme.example.org/careers/senior-ai-engineer
 check "tracker: add warns about that match" prints "warning: same company + role as id 1" \
-  sh -c '"$1" add company=Acme "role=Senior AI Engineer" status=skipped url=https://acme.example.org/careers/other 2>&1' _ "$TR"
-check "tracker: add still refuses that URL" exits 1 "$TR" add company=Acme \
+  sh -c '"$1" add --list-line reasoning=off company=Acme "role=Senior AI Engineer" status=skipped url=https://acme.example.org/careers/other 2>&1' _ "$TR"
+check "tracker: add still refuses that URL" exits 1 "$TR" add --list-line reasoning=off company=Acme \
   "role=Senior AI Engineer" status=skipped url=https://acme.example.org/careers/senior-ai-engineer
-HOOLI_ID=$("$TR" add company=Hooli "role=ML Engineer" status=skipped url=https://news.ycombinator.com/item?id=9001 2>/dev/null \
+HOOLI_ID=$("$TR" add --list-line reasoning=off company=Hooli "role=ML Engineer" status=skipped url=https://news.ycombinator.com/item?id=9001 2>/dev/null \
   | sed -n 's/^added id \([0-9]*\):.*/\1/p')
 check "tracker: dedupe --url: a monthly HN repost (new item id) is a duplicate" exits 1 "$TR" dedupe \
   --url https://news.ycombinator.com/item?id=9500 --company Hooli --role "ML Engineer"
@@ -363,14 +365,87 @@ rm "$S/data/seen.txt"
 check "tracker: without seen.txt everything shows again" test "$("$TR" dedupe "$WORK/next_run.jsonl" 2>/dev/null | wc -l)" -eq 2
 # a row with more fields than the header is never rewritten
 cp "$CSV" "$WORK/csv.bak"
-printf '%s\n' '99,2020-01-01,Overflow Co,Role,,,,,,skipped,,,,,,,notes,EXTRA' >> "$CSV"
+printf '%s\n' '99,2020-01-01,Overflow Co,Role,,,,,,,,,,,,skipped,,,,,,,notes,EXTRA' >> "$CSV"
 check "tracker: set refuses to rewrite a file with an over-long row" exits 1 "$TR" set 1 status=sent
 check "tracker: the refusal names the row" prints "row id 99 (Overflow Co | Role)" \
   sh -c '"$1" set 1 status=sent 2>&1' _ "$TR"
-check "tracker: add refuses too" fails "$TR" add company=New role=Role status=skipped
+check "tracker: add refuses too" fails "$TR" add --list-line reasoning=off company=New role=Role status=skipped
 check "tracker: the over-long row's extra field is not lost" contains "$CSV" "notes,EXTRA"
 cp "$WORK/csv.bak" "$CSV"
 check "tracker: no data/ is an error" fails "$NOID/scripts/tracker.py" show
+
+# required fields of a search row: refused, naming the missing field, and nothing written
+cp "$CSV" "$WORK/csv.bak"
+for k in reasoning requirements salary eligibility; do
+  REST=()
+  for pair in "${OPENED[@]}"; do [ "${pair%%=*}" = "$k" ] || REST+=("$pair"); done
+  check "tracker: an opened job needs $k" prints "missing required field(s): $k=" \
+    sh -c '"$@" 2>&1' _ "$TR" add company=Req role=Role status=shortlisted "${REST[@]}"
+done
+check "tracker: a skipped job is checked too" exits 1 "$TR" add company=Req role=Role status=skipped reasoning=off
+check "tracker: a blank value does not count as filled" exits 1 "$TR" add "${OPENED[@]}" company=Req role=Role \
+  status=skipped "salary= "
+check "tracker: --list-line still needs reasoning" prints "missing required field(s): reasoning=" \
+  sh -c '"$1" add --list-line company=Req role=Role status=skipped 2>&1' _ "$TR"
+check "tracker: --list-line is refused for a shortlisted job" exits 1 "$TR" add --list-line "${OPENED[@]}" \
+  company=Req role=Role status=shortlisted
+# values
+for bad in 2026-02-30 20260201 yesterday "not stated"; do
+  check "tracker: add refuses date_posted '$bad'" prints "date_posted must be a real date" \
+    sh -c '"$@" 2>&1' _ "$TR" add "${OPENED[@]}" company=Req role=Role status=shortlisted "date_posted=$bad"
+done
+for bad in -1 101 100.5 high nan "80/100"; do
+  check "tracker: add refuses fit_score '$bad'" prints "fit_score must be a number from 0 to 100" \
+    sh -c '"$@" 2>&1' _ "$TR" add "${OPENED[@]}" company=Req role=Role status=shortlisted "fit_score=$bad"
+done
+check "tracker: set refuses a bad date_posted" exits 1 "$TR" set 1 date_posted=2026-13-01
+check "tracker: set refuses a bad fit_score" exits 1 "$TR" set 1 fit_score=200
+LONG="$(printf 'x%.0s' $(seq 1 401))"
+for k in requirements summary reasoning; do
+  check "tracker: add refuses a too long $k" prints "$k is 401 characters, at most 400" \
+    sh -c '"$@" 2>&1' _ "$TR" add "${OPENED[@]}" company=Req role=Role status=shortlisted "$k=$LONG"
+  check "tracker: set refuses a too long $k" exits 1 "$TR" set 1 "$k=$LONG"
+done
+check "tracker: refused calls leave the file untouched" cmp -s "$CSV" "$WORK/csv.bak"
+check "tracker: 400 characters, a real date and scores 0 and 100 are accepted" sh -c \
+  '"$1" set 1 "summary=$2" date_posted=2024-02-29 fit_score=0 && "$1" set 1 fit_score=100' _ "$TR" "${LONG%x}"
+check "tracker: set accepts line breaks" "$TR" set 1 $'requirements=Python;\r\nSQL\n\n dbt \n'
+check "tracker: line breaks become ;" prints "requirements: Python; SQL; dbt" "$TR" show 1
+check "tracker: add accepts line breaks, a decimal score" "$TR" add "${OPENED[@]}" company=Lines role=Role \
+  status=shortlisted $'summary=One.\nTwo.' date_posted=2026-01-31 fit_score=72.5
+check "tracker: add stored the joined summary" contains "$CSV" "One.; Two."
+check "tracker: show without ID leaves the long fields out" not_prints "Python" "$TR" show
+check "tracker: show ID prints them" prints "eligibility: B2B ok" "$TR" show 1
+check "tracker: other statuses need no search fields" "$TR" add company=Applied role=Role status=sent
+check "tracker: add a skipped row with a reason" "$TR" add --list-line "reasoning=US only" company=Why role=Role \
+  status=skipped date_found=2020-01-01
+check "tracker: a skipped row's reasoning is its known note" prints "skipped: US only" "$TR" dedupe \
+  --url https://why.example.org/2 --company Why --role Role
+
+# a tracker with the old header gets the new columns on the next write, keeping every value
+M="$(scaffold migrate)"
+mkdir -p "$M/data"
+MCSV="$M/data/applications.csv"
+printf '%s\n' 'id,date_found,company,role,url,source,location_remote,company_stage,fit_score,status,folder,apply_channel,contact,date_drafted,date_sent,next_action,notes,my_column' \
+  '1,2020-01-02,Old Co,Role,https://old.example.org/1,web,EU remote,seed,~70,skipped,data/x,form,jobs@old.example.org,2020-01-03,2020-01-04,wait,"US only, W-2",mine' > "$MCSV"
+cp "$MCSV" "$WORK/old.csv"
+check "tracker: an old tracker shows the new fields blank" prints "reasoning: " "$M/scripts/tracker.py" show 1
+check "tracker: an old skipped row keeps its notes as the known note" prints "skipped: US only, W-2" \
+  "$M/scripts/tracker.py" dedupe --url https://old.example.org/2 --company "Old Co" --role Role
+check "tracker: reading does not rewrite it" cmp -s "$MCSV" "$WORK/old.csv"
+check "tracker: an old row can be updated" "$M/scripts/tracker.py" set 1 status=closed
+check "tracker: migrated header, extra column last" test "$(head -n 1 "$MCSV")" = \
+  "$(head -n 1 "$M/data-template/applications.csv"),my_column"
+check "tracker: migration keeps every value" python3 - "$WORK/old.csv" "$MCSV" <<'EOF'
+import csv, sys
+old, new = (list(csv.DictReader(open(p, newline="", encoding="utf-8"))) for p in sys.argv[1:])
+old[0]["status"] = "closed"
+added = set(new[0]) - set(old[0])
+assert added == {"date_posted", "eligibility", "salary", "requirements", "summary", "reasoning"}, added
+assert len(new) == 1 and all(new[0][k] == v for k, v in old[0].items()), new
+assert all(new[0][k] == "" for k in added), new
+EOF
+check "tracker: no temp file left by the migration" test -z "$(find "$M/data" -name '.applications.*')"
 
 # ------------------------------------------------------------------ ats_jobs.py
 AJ="$S/scripts/ats_jobs.py"

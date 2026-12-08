@@ -1,1 +1,1 @@
-id,date_found,company,role,url,source,location_remote,company_stage,fit_score,status,folder,apply_channel,contact,date_drafted,date_sent,next_action,notes
+id,date_found,company,role,url,source,date_posted,location_remote,eligibility,salary,company_stage,requirements,summary,fit_score,reasoning,status,folder,apply_channel,contact,date_drafted,date_sent,next_action,notes

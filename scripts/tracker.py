@@ -20,17 +20,38 @@ Commands
   seen FILE           append the URLs in FILE (JSONL of the candidates Claude judged, e.g.
                       data/shortlists/YYYY-MM-DD_judged.jsonl) to data/seen.txt, so later dedupe
                       runs drop them. Delete data/seen.txt to see every job again.
-  add key=value ...   append one row. company, role and status are required; id (next number)
-                      and date_found (today) are filled in. Refuses only a URL that is already
-                      in a row; a row with the same company + role is printed as a warning.
+  add [--list-line] key=value ...
+                      append one row. company, role and status are required; id (next number)
+                      and date_found (today) are filled in. A search row (status shortlisted or
+                      skipped) has further required fields, see below. Refuses a URL that is
+                      already in a row; a row with the same company + role is printed as a
+                      warning.
   set ID key=value ...
                       update fields of the row with that id, e.g. status=cv_ready folder=...
   show [ID]           one row, all fields. Without ID: a compact table of every row
                       (--status S and --company TEXT narrow it down).
 
 Columns and statuses are the ones in CLAUDE.md. Unknown fields and statuses are refused.
-Writes go through a temporary file, so an error never leaves a half-written tracker, and are
-refused while a row has more fields than the header (fix that row by hand first).
+  requirements   must-haves plus key nice-to-haves, short phrases separated by ";"
+  summary        2-3 sentences on what the job is, never the full ad text
+  reasoning      why it scored as it did or was skipped: fit, gaps, work mode
+  salary         as the ad states it, or "not stated"
+  eligibility    contract type and legal limits (B2B ok, employees only / W-2, work
+                 authorisation, visa sponsorship, clearance), or "not stated"
+
+Required on `add` of a shortlisted or skipped row: reasoning, and for a job whose posting was
+opened also requirements, salary and eligibility ("not stated" counts as filled). A job dropped
+on its list line, never opened, is added with --list-line (status=skipped only) and needs only
+reasoning. Rows already in the tracker, and rows with another status, may leave them blank.
+
+Checked on `add` and `set`, for the values given: line breaks become "; "; date_posted is a
+real date (YYYY-MM-DD) or empty; fit_score is a number from 0 to 100 or empty; requirements,
+summary and reasoning have at most 400 characters (refused, never cut).
+
+A tracker whose header lacks a column gets it on the next write: the columns are then put in
+the order of CLAUDE.md, extra ones last, and every value is kept. Writes go through a temporary
+file, so an error never leaves a half-written tracker, and are refused while a row has more
+fields than the header (fix that row by hand first).
 """
 from __future__ import annotations
 
@@ -50,13 +71,17 @@ TRACKER = ROOT / "data" / "applications.csv"
 SEEN = ROOT / "data" / "seen.txt"
 
 FIELDS = [
-    "id", "date_found", "company", "role", "url", "source", "location_remote", "company_stage",
-    "fit_score", "status", "folder", "apply_channel", "contact", "date_drafted", "date_sent",
-    "next_action", "notes",
+    "id", "date_found", "company", "role", "url", "source", "date_posted", "location_remote",
+    "eligibility", "salary", "company_stage", "requirements", "summary", "fit_score", "reasoning",
+    "status", "folder", "apply_channel", "contact", "date_drafted", "date_sent", "next_action",
+    "notes",
 ]
 STATUSES = ("shortlisted", "cv_ready", "drafted", "sent", "interview", "rejected", "offer",
             "skipped", "closed")
 DUPLICATE_DAYS = 183  # a company + role match with a row found this recently is a duplicate
+SEARCH_STATUSES = ("shortlisted", "skipped")  # the statuses a search adds
+OPENED_FIELDS = ("requirements", "salary", "eligibility")  # not asked of a --list-line row
+MAX_CHARS = {"requirements": 400, "summary": 400, "reasoning": 400}
 TABLE = {"id": 4, "status": 11, "fit_score": 5, "company": 22, "role": 32, "next_action": 30}
 
 
@@ -134,8 +159,10 @@ def same_as(r: dict) -> str:
 
 
 def describe(r: dict) -> str:
-    notes = (r.get("notes") or "").strip()
-    return f"id {r.get('id')} {r.get('status')}" + (f": {notes}" if notes else "")
+    # a skipped row's reason is in `reasoning`; rows from before that column have it in `notes`
+    why = (r.get("reasoning") or "").strip() if r.get("status") == "skipped" else ""
+    why = why or (r.get("notes") or "").strip()
+    return f"id {r.get('id')} {r.get('status')}" + (f": {why}" if why else "")
 
 
 def read_seen() -> set[str]:
@@ -152,8 +179,9 @@ def read() -> tuple[list[str], list[dict]]:
         reader = csv.DictReader(f)
         rows = list(reader)
         header = list(reader.fieldnames or FIELDS)
-    missing = [k for k in FIELDS if k not in header]
-    return header + missing, rows  # keep any extra columns the user added
+    if any(k not in header for k in FIELDS):  # an older tracker: the next write migrates it
+        header = FIELDS + [k for k in header if k not in FIELDS]  # keep the user's extra columns
+    return header, rows
 
 
 def write(header: list[str], rows: list[dict]) -> None:
@@ -174,6 +202,29 @@ def write(header: list[str], rows: list[dict]) -> None:
         raise
 
 
+def clean_value(key: str, value: str) -> str:
+    """The value as it is stored; exits when the column does not accept it."""
+    lines = value.splitlines()
+    if lines != [value]:
+        value = "; ".join(p for p in (line.strip().strip(";").strip() for line in lines) if p)
+    if key == "date_posted" and value.strip():
+        value = value.strip()
+        try:
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+                raise ValueError
+            date.fromisoformat(value)
+        except ValueError:
+            sys.exit(f"date_posted must be a real date as YYYY-MM-DD (leave it out if unknown), got {value!r}")
+    if key == "fit_score" and value.strip():
+        value = value.strip()
+        if not re.fullmatch(r"\d+(\.\d+)?", value) or float(value) > 100:
+            sys.exit(f"fit_score must be a number from 0 to 100, got {value!r}")
+    if len(value) > MAX_CHARS.get(key, len(value)):
+        sys.exit(f"{key} is {len(value)} characters, at most {MAX_CHARS[key]} are allowed: "
+                 "shorten it. Nothing was written.")
+    return value
+
+
 def parse_pairs(pairs: list[str], header: list[str]) -> dict:
     out = {}
     for p in pairs:
@@ -184,7 +235,7 @@ def parse_pairs(pairs: list[str], header: list[str]) -> dict:
             sys.exit(f"unknown field {k!r}; valid: {', '.join(header)}")
         if k == "status" and v not in STATUSES:
             sys.exit(f"unknown status {v!r}; valid: {', '.join(STATUSES)}")
-        out[k] = v
+        out[k] = clean_value(k, v)
     return out
 
 
@@ -291,6 +342,15 @@ def cmd_add(a: argparse.Namespace) -> int:
     for k in ("company", "role", "status"):
         if not row.get(k, "").strip():
             sys.exit(f"{k}= is required")
+    if a.list_line and row["status"] != "skipped":
+        sys.exit("--list-line is for a job dropped without opening it: status=skipped only")
+    if row["status"] in SEARCH_STATUSES:
+        needed = ("reasoning",) if a.list_line else ("reasoning",) + OPENED_FIELDS
+        missing = [k for k in needed if not row.get(k, "").strip()]
+        if missing:
+            sys.exit(f"missing required field(s): {', '.join(k + '=' for k in missing)} "
+                     '(write "not stated" where the ad says nothing; --list-line, for a job '
+                     "dropped without opening it, needs only reasoning=). Nothing was written.")
     index = Index(rows)
     hit = index.by_url(row.get("url", ""))
     if hit:
@@ -360,6 +420,8 @@ def main(argv: list[str]) -> int:
     p.add_argument("file", help="judged candidates JSONL, e.g. data/shortlists/YYYY-MM-DD_judged.jsonl")
     p.set_defaults(func=cmd_seen)
     p = sub.add_parser("add", help="append one row: company=... role=... status=... [key=value ...]")
+    p.add_argument("--list-line", action="store_true",
+                   help="a job dropped on its list line, never opened: needs only reasoning=")
     p.add_argument("pairs", nargs="+", metavar="key=value")
     p.set_defaults(func=cmd_add)
     p = sub.add_parser("set", help="update one row: ID key=value ...")
