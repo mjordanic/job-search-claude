@@ -141,8 +141,9 @@ settings", if it gives one) unless the employer still lists the job.
    for employment type (employees only, no contractors, W-2) only when the ad states it,
    never on a guess from the company or the country.
 5. Quick company check (1–2 searches), only for jobs at or above the shortlist threshold: stage /
-   funding, size, domain, anything alarming (layoffs, shutdown). Adjust the score if it changes
-   the picture. Step 2 researches the company in full anyway.
+   funding, size, domain, anything alarming (layoffs, shutdown). If it changes the picture,
+   revise `reasoning` first (still at most 400 characters), then the score and decision that
+   follow from it. Step 2 researches the company in full anyway.
 6. Add every scored job to `data/applications.csv` first, so its tracker `id` exists: status
    `shortlisted` at or above the **shortlist threshold** in `data/profile/profile.md`, else
    `skipped` (so it is not re-found), one call per job:
