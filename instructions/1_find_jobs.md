@@ -145,8 +145,10 @@ settings", if it gives one) unless the employer still lists the job.
    `shortlisted` at or above the **shortlist threshold** in `data/profile/profile.md`, else
    `skipped` (so it is not re-found), one call per job:
    `python3 scripts/tracker.py add company='<Company>' role='<Role>' url='<url>' source=<source> date_posted=<YYYY-MM-DD> location_remote='<where and how>' eligibility='<terms>' salary='<salary>' company_stage='<stage>' requirements='<a; b; c>' summary='<2-3 sentences>' fit_score=<n> reasoning='<why>' status=<shortlisted|skipped>`
-   - `reasoning`, on every row: why it scored as it did or was skipped (fit, gaps, work
-     mode), e.g. `needs deep SQL, not in the CV; on-site`.
+   - `reasoning`, on every row (at most 400 characters in all): why the job fits and is
+     worth applying to, its gaps and work mode, or why it was skipped, e.g.
+     `strong Python and ML match, remote EU: worth applying; no dbt` or
+     `needs deep SQL, not in the CV; on-site`.
    - `requirements`, `salary` and `eligibility` are required too; write "not stated" where
      the ad says nothing. A job you record without having opened its posting (dropped on its
      list line) is added as `tracker.py add --list-line … status=skipped` and needs only

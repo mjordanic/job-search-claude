@@ -401,14 +401,14 @@ done
 check "tracker: set refuses a bad date_posted" exits 1 "$TR" set 1 date_posted=2026-13-01
 check "tracker: set refuses a bad fit_score" exits 1 "$TR" set 1 fit_score=200
 LONG="$(printf 'x%.0s' $(seq 1 401))"
-for k in requirements summary; do
+for k in requirements summary reasoning; do
   check "tracker: add refuses a too long $k" prints "$k is 401 characters, at most 400" \
     sh -c '"$@" 2>&1' _ "$TR" add "${OPENED[@]}" company=Req role=Role status=shortlisted "$k=$LONG"
   check "tracker: set refuses a too long $k" exits 1 "$TR" set 1 "$k=$LONG"
 done
 check "tracker: refused calls leave the file untouched" cmp -s "$CSV" "$WORK/csv.bak"
 check "tracker: 400 characters, a real date and scores 0 and 100 are accepted" sh -c \
-  '"$1" set 1 "summary=$2" date_posted=2024-02-29 fit_score=0 && "$1" set 1 fit_score=100' _ "$TR" "${LONG%x}"
+  '"$1" set 1 "summary=$2" "reasoning=$2" date_posted=2024-02-29 fit_score=0 && "$1" set 1 fit_score=100' _ "$TR" "${LONG%x}"
 check "tracker: set accepts line breaks" "$TR" set 1 $'requirements=Python;\r\nSQL\n\n dbt \n'
 check "tracker: line breaks become ;" prints "requirements: Python; SQL; dbt" "$TR" show 1
 check "tracker: add accepts line breaks, a decimal score" "$TR" add "${OPENED[@]}" company=Lines role=Role \
@@ -421,7 +421,6 @@ check "tracker: add a skipped row with a reason" "$TR" add --list-line "reasonin
   status=skipped date_found=2020-01-01
 check "tracker: a skipped row's reasoning is its known note" prints "skipped: US only" "$TR" dedupe \
   --url https://why.example.org/2 --company Why --role Role
-check "tracker: a long reasoning is accepted" "$TR" add --list-line "reasoning=$LONG" company=Long role=Role status=skipped
 "$TR" add "${OPENED[@]}" "reasoning=good fit" company=Later role=Role status=shortlisted date_found=2020-01-01 >/dev/null 2>&1
 LATER_ID=$("$TR" show --company Later 2>/dev/null | awk 'NR==2 {print $1}')
 "$TR" set "$LATER_ID" status=skipped "notes=user: too junior" >/dev/null 2>&1
