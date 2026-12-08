@@ -126,8 +126,9 @@ once. A job the tracker already has is not added; it says which row.
 hard filters, procedure steps 4 and 5, then fill that row instead of adding one:
 `python3 scripts/tracker.py set <id> eligibility='…' salary='…' requirements='…' summary='…' reasoning='…' fit_score=<n> status=<shortlisted|skipped>`
 (plus `location_remote`, `date_posted` and `company_stage` where known; a hard filter makes
-it `skipped`, as in procedure step 3). A shortlisted one goes into today's shortlist. A job
-the candidate says is gone: `status=closed`.
+it `skipped`, as in procedure step 3, with an empty `fit_score=` to clear the rough score).
+A shortlisted one goes into today's shortlist. A job the candidate says is gone:
+`status=closed`.
 
 ## Procedure
 1. Don't read `data/applications.csv` in full. Append the scripts' output (`ats_jobs.py`, `hn_jobs.py`) to
@@ -148,7 +149,8 @@ the candidate says is gone: `status=closed`.
    company + role). That is how a monthly HN repost (new item id) is recognised.
    A duplicate of a `board_only` row is not dropped when you now have the employer's posting:
    open and judge it, and fill that row with `tracker.py set` (`url=<posting>`, the board link
-   into `notes`, the fields of step 6, `status=shortlisted` or `skipped`).
+   into `notes`, the fields of step 6, `status=shortlisted` or `skipped`; where step 6 leaves
+   `fit_score` out, pass it empty, `fit_score=`, to clear the rough score).
 2. **Judge on the list line first.** Triage a long deduplicated list first ("Triage of long
    lists"). Collect 20–40 new candidate postings and judge each from
    its line in the script output or board list (title, company, location / work
