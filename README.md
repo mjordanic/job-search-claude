@@ -20,7 +20,7 @@ Target companies ──────┘                                          
 | Step | Playbook | What Claude does |
 |---|---|---|
 | 0 | `instructions/0_setup.md` | Only when needed: creates `data/`, asks for your profile, converts your CV, sets up your sources |
-| 1b | `instructions/1b_alert_emails.md` | Reads job-alert **emails** from the boards you list (LinkedIn, Wellfound, ...; never linkedin.com) and finds each job on the company's own site |
+| 1b | `instructions/1b_alert_emails.md` | Reads job-alert **emails** from the boards you list (LinkedIn, Wellfound, ...; never linkedin.com) and finds each job on the company's own site; jobs only on the board are listed for you to open |
 | 1 | `instructions/1_find_jobs.md` | Searches the job sources you list in `data/profile/sources.md` (alert emails, boards, your target companies, web search); scores every job against your profile; writes a dated shortlist |
 | 2 | `instructions/2_tailor_application.md` | Researches the company, maps the ad's keywords to your CV, tailors the CV (ATS-friendly, ≤ 2 pages), writes a cover letter / email / answers, and lists your gaps honestly |
 | 3 | `instructions/3_draft_and_notify.md` | Creates a Gmail draft with the PDFs attached (never sends it) and sends you a summary |
@@ -76,7 +76,8 @@ job-search-claude/            ← this repo (public scaffold)
 │   ├── check_links.py        ← fails on redirect/tracking-wrapped links (for a PDF it checks its .tex)
 │   ├── check_placeholders.py ← fails on template placeholders left in an application
 │   ├── alert_emails.py       ← job-alert inbox (bookkeeping only, never contacts a job board;
-│   │                           ingest skips duplicates of tracker rows by the same 183-day rule)
+│   │                           ingest skips duplicates of tracker rows by the same 183-day rule;
+│   │                           record adds a board-only job to the tracker, once)
 │   ├── tracker.py            ← dedupe / seen / add / set / show rows of applications.csv
 │   ├── ats_jobs.py           ← job lists from Greenhouse, Lever, Ashby, Workable boards
 │   ├── hn_jobs.py            ← job posts from HN "Ask HN: Who is hiring?"
@@ -106,7 +107,7 @@ to run each one. They need only Python 3 (standard library) and can be run by ha
 
 | Script | What it does |
 |---|---|
-| `scripts/tracker.py` | `dedupe` drops jobs (JSONL) whose URL is already in `applications.csv` or `data/seen.txt`, and drops as a duplicate a job whose company + role (case and punctuation ignored) match a row found in the last 183 days, naming that row; a match with an older row, or with a `skipped` row when the new posting gives another location, is kept with a note naming the row, for Claude to judge (HN lines have no company or role, so each HN post Claude considers is checked with `dedupe --url … --company … --role …`); `seen` adds the URLs of the candidates Claude judged (`data/shortlists/YYYY-MM-DD_judged.jsonl`) to `data/seen.txt` (delete it to see every job again); `add` / `set` write a row with checked fields and statuses (dates, scores and text lengths are validated; `add` refuses a known URL, and a `shortlisted` or `skipped` job without its reasoning and, unless it is added with `--list-line` as never opened, its requirements, salary and eligibility); an older tracker gets the new columns on the next write; `show` prints one row or a compact table. Claude never has to read the whole tracker. |
+| `scripts/tracker.py` | `dedupe` drops jobs (JSONL) whose URL is already in `applications.csv` or `data/seen.txt`, and drops as a duplicate a job whose company + role (case and punctuation ignored) match a row found in the last 183 days, naming that row; a match with an older row, or with a `skipped` row when the new posting gives another location, is kept with a note naming the row, for Claude to judge (HN lines have no company or role, so each HN post Claude considers is checked with `dedupe --url … --company … --role …`); `seen` adds the URLs of the candidates Claude judged (`data/shortlists/YYYY-MM-DD_judged.jsonl`) to `data/seen.txt` (delete it to see every job again); `add` / `set` write a row with checked fields and statuses (dates, scores and text lengths are validated; `add` refuses a known URL, a `board_only` job without its reasoning, and a `shortlisted` or `skipped` job without its reasoning and, unless it is added with `--list-line` as never opened, its requirements, salary and eligibility); an older tracker gets the new columns on the next write; `show` prints one row or a compact table. Claude never has to read the whole tracker. |
 | `scripts/ats_jobs.py` | Lists a company's open jobs from its public Greenhouse, Lever, Ashby or Workable board feed (`ashby:acme` or the board URL) as JSONL, with the board's own location and remote fields. No title, age or remote filtering (Claude judges fit). |
 | `scripts/hn_jobs.py` | Lists the posts of the latest HN "Who is hiring?" thread (HN Algolia API) as JSONL: link, date, the full text and the links of each post. No filtering; Claude judges fit. |
 
@@ -242,7 +243,9 @@ Other ways to say it:
 > Add https://example.org/jobs to my sources.
 
 May need you: alert jobs that match several postings (you choose), and jobs that exist only
-on the job board (you open those yourself).
+on the job board. Those are in the tracker as `board_only`, scored roughly from the email, and
+listed in the shortlist under "Open on the board yourself": open them yourself, and paste an
+ad's text to have it scored in full.
 
 ### 2. Choose jobs
 
@@ -394,7 +397,7 @@ follow CLAUDE.md and run step 1b."*, *"Create a scheduled task, weekdays at 08:5
 job-search folder: follow CLAUDE.md and run step 1."* and, at a time after step 1 has
 finished, *"Create a scheduled task, weekdays at 09:30, using my job-search folder: follow
 CLAUDE.md, run step 2 for the top 3 jobs at or above the auto-prepare threshold in my profile
-in today's shortlist that are not prepared yet, then step 3 (drafts only), and notify me with
+in today's shortlist that are not prepared yet (none from "Open on the board yourself"), then step 3 (drafts only), and notify me with
 a summary."* Your computer must be on. Scheduled runs never send or submit anything.
 
 ## Updating the pipeline

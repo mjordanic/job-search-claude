@@ -15,6 +15,9 @@ a helper (`instructions/4_browser_forms.md`), JavaScript-only pages to a `reader
   use that row; if it has a `folder`, work in that folder (add the missing parts) instead of
   creating a new one. If it is already `sent` or `rejected` (or further on), tell the user
   before preparing anything.
+- **A `board_only` row** is prepared only after the user pastes the ad's text: score it into
+  that row as usual (step 1, "Board-only jobs"), which makes it `shortlisted` or `skipped`,
+  before tailoring. Without the pasted ad, ask for it and stop.
 - **An existing folder:** never delete or overwrite what an earlier run prepared, unless the
   user asks to change that part: add to `notes.md` and `answers.md`, keep a saved `ad.html`.
   If the file for a new part is not there, copy it from `data/templates/`, else `templates/`

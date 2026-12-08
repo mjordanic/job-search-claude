@@ -33,16 +33,25 @@ Commands
         message is NOT recorded, and the exit code is 1: fix the file and run ingest again
         (already-saved jobs are not duplicated).
   seen MESSAGE_ID     exit 0 + print "seen" if that email was already ingested, else exit 1.
-  pending             list rows with status `new` (jobs still to be found elsewhere).
+  pending [--board-only]
+                      list rows with status `new` (jobs still to be found elsewhere), with
+                      --board-only those with status `board_only` (still to be recorded).
+  record JOB_ID reasoning=... fit_score=N
+                      add a `board_only` job to data/applications.csv with status board_only and
+                      mark the inbox row `promoted`, so it is recorded once. Company, title,
+                      location and source come from the inbox; url is the row's board_url, else
+                      "in the <Board> alert of <date>". A job the tracker already has (same URL,
+                      or a duplicate as in `ingest`) is not added: its inbox row becomes
+                      `skipped`, notes "same as tracker #N (<status>, <date>)".
   mark-run            record today as the day step 1b last ran (data/alerts/last_run.txt).
   ran-today           exit 0 + print "ran today" if step 1b ran today, else print the last
                       run date (or "never") and exit 1.
   set JOB_ID key=value [key=value ...]
                       update fields, e.g. external_url=... apply_channel=ashby status=resolved
-  show [STATUS]       print the inbox (optionally only one status) as a table.
+  show [STATUS]       print the inbox (optionally only one status) as a table, notes last.
 
 Statuses: new → resolved (found on the employer's site or ATS) / ambiguous (several matching
-postings) / board_only (only on the job board: the candidate opens it) / filtered (Claude: does
+postings) / board_only (only on the job board: `record` it, the candidate opens it) / filtered (Claude: does
 not fit the profile) / promoted (added to applications.csv) / skipped.
 
 An inbox from before alert emails were generalised (data/linkedin/) is moved to data/alerts/
@@ -58,6 +67,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
+import tracker
 from tracker import Index, same_as
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -77,6 +87,7 @@ STATUSES = ("new", "resolved", "ambiguous", "board_only", "filtered", "promoted"
 # Tracking-free public link built from a board's own job id, for the candidate to click.
 # Claude does NOT fetch it. Boards not listed here get no board_url (never a link from an email).
 BOARD_URLS = {"linkedin": "https://www.linkedin.com/jobs/view/{}/"}
+BOARD_NAMES = {"linkedin": "LinkedIn"}  # else the source, capitalised
 
 
 # ---------------------------------------------------------------- storage
@@ -259,13 +270,42 @@ def cmd_ingest(a: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_pending(_a: argparse.Namespace) -> int:
-    rows = [r for r in read_inbox() if r["status"] == "new"]
+def cmd_pending(a: argparse.Namespace) -> int:
+    status = "board_only" if a.board_only else "new"
+    rows = [r for r in read_inbox() if r["status"] == status]
     for r in rows:
         print("\t".join([r["job_id"], r["company"], r["title"], r["location"],
                          f"easy_apply={r['easy_apply']}", r["notes"]]).rstrip())
-    print(f"{len(rows)} pending", file=sys.stderr)
+    print(f"{len(rows)} {'board_only' if a.board_only else 'pending'}", file=sys.stderr)
     return 0
+
+
+def cmd_record(a: argparse.Namespace) -> int:
+    given = dict(p.partition("=")[::2] for p in a.pairs)
+    if set(given) != {"reasoning", "fit_score"} or not all(v.strip() for v in given.values()):
+        sys.exit("record takes reasoning=... and fit_score=N, both filled")
+    rows = read_inbox()
+    r = next((r for r in rows if r["job_id"] == a.job_id), None)
+    if r is None:
+        sys.exit(f"job {a.job_id} not in inbox")
+    if r["status"] != "board_only":
+        sys.exit(f"job {a.job_id} is {r['status']}, not board_only: nothing to record")
+    board = BOARD_NAMES.get(r["source"], r["source"].capitalize())
+    url = r["board_url"] or f"in the {board} alert of {r['alert_date']}"
+    tracked = tracker_index()
+    dup = tracked.by_url(url) or tracked.duplicate(r["company"], r["title"], r["location"])[0]
+    if dup:
+        r["status"], r["notes"] = "skipped", same_as(dup)
+        write_inbox(rows)
+        print(f"not added, {same_as(dup)}: {r['company']} | {r['title']}")
+        return 0
+    code = tracker.main(["add", f"company={r['company']}", f"role={r['title']}", f"url={url}",
+                         f"source={r['source']}-alert", f"location_remote={r['location']}",
+                         "status=board_only"] + [f"{k}={v}" for k, v in given.items()])
+    if code == 0:
+        r["status"] = "promoted"
+        write_inbox(rows)
+    return code
 
 
 def cmd_set(a: argparse.Namespace) -> int:
@@ -294,10 +334,10 @@ def cmd_show(a: argparse.Namespace) -> int:
     if a.status:
         rows = [r for r in rows if r["status"] == a.status]
     w = {"status": 11, "company": 22, "title": 32, "location": 24}
-    print("  ".join(k.ljust(v) for k, v in w.items()) + "  job_id  link (external, else board)")
+    print("  ".join(k.ljust(v) for k, v in w.items()) + "  job_id  link (external, else board)  notes")
     for r in rows:
-        print("  ".join(r[k][:v].ljust(v) for k, v in w.items())
-              + f"  {r['job_id']}  {r['external_url'] or r['board_url'] or '-'}")
+        print(("  ".join(r[k][:v].ljust(v) for k, v in w.items())
+               + f"  {r['job_id']}  {r['external_url'] or r['board_url'] or '-'}  {r['notes']}").rstrip())
     return 0
 
 
@@ -336,7 +376,13 @@ def main(argv: list[str]) -> int:
     p = sub.add_parser("seen", help="exit 0 and print 'seen' if MESSAGE_ID was already ingested")
     p.add_argument("message_id")
     p.set_defaults(func=cmd_seen)
-    sub.add_parser("pending", help="list rows with status new").set_defaults(func=cmd_pending)
+    p = sub.add_parser("pending", help="list rows with status new")
+    p.add_argument("--board-only", action="store_true", help="list rows with status board_only instead")
+    p.set_defaults(func=cmd_pending)
+    p = sub.add_parser("record", help="add a board_only job to applications.csv, once")
+    p.add_argument("job_id", help="as `pending --board-only` prints it")
+    p.add_argument("pairs", nargs="+", metavar="key=value", help="reasoning=... fit_score=N")
+    p.set_defaults(func=cmd_record)
     sub.add_parser("mark-run", help="record that step 1b ran today").set_defaults(func=cmd_mark_run)
     sub.add_parser("ran-today", help="exit 0 if step 1b ran today").set_defaults(func=cmd_ran_today)
     p = sub.add_parser("set", help="update fields of one job, e.g. status=resolved external_url=...")

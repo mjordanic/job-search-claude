@@ -23,8 +23,8 @@ Whoever does a step reads, before it:
 | Step | Playbook | Output |
 |---|---|---|
 | 0. Setup (when needed) | `instructions/0_setup.md` | `data/`, a filled profile, the master CV, sources |
-| 1b. Alert emails (every search, before 1) | `instructions/1b_alert_emails.md` | `data/alerts/inbox.csv`; jobs found on the employer's site (`resolved`) are scored and added in step 1 |
-| 1. Find jobs | `instructions/1_find_jobs.md` | `data/shortlists/YYYY-MM-DD.md` (`#` = tracker id), new rows in `data/applications.csv` (status `shortlisted` or `skipped`) |
+| 1b. Alert emails (every search, before 1) | `instructions/1b_alert_emails.md` | `data/alerts/inbox.csv`; jobs found on the employer's site (`resolved`) are scored and added in step 1, jobs only on the board (`board_only`) are added there from the email alone |
+| 1. Find jobs | `instructions/1_find_jobs.md` | `data/shortlists/YYYY-MM-DD.md` (`#` = tracker id), new rows in `data/applications.csv` (status `shortlisted`, `skipped` or `board_only`) |
 | 2. Tailor application | `instructions/2_tailor_application.md` | `data/applications/YYYY-MM-DD_Company_Role/` with CV, (cover letter), email, (answers) |
 | 3. Draft & notify | `instructions/3_draft_and_notify.md` | Gmail draft, status `drafted`, notification to the user |
 | 4. Web forms (on request only) | `instructions/4_browser_forms.md` | Form filled and left open before Submit; the user checks it and clicks Submit |
@@ -48,6 +48,7 @@ loads the browser tools: a JavaScript-only page goes to a `reader` helper and ev
 | "Show the shortlist", "why did #12 score 68?", "skip #12" | main: `tracker.py show`/`set`, `data/shortlists/` | — |
 | "Apply to #12 and Acme", a link, a pasted ad, a company name | `tailoring` helpers, 3–5 jobs each, side by side: step 2, and step 3 for email jobs; they list their form jobs. Then `forms` helpers, one form at a time | 2, 3, 4 |
 | Only a part: "only the CV for #12", "answer these questions for Acme", "prepare, don't draft" | a `tailoring` helper told exactly which parts | 2 (section 0) |
+| The pasted ad text of a `board_only` job | a `search` helper scores it into that row; only then step 2, if they want to apply (without the pasted ad, ask for it and stop) | 1 ("Board-only jobs") |
 | "Make the Gmail drafts" for prepared jobs | a `search` helper | 3 |
 | "Fill the form for Acme" | a `forms` helper | 4 |
 | "sent Acme", "submitted Acme" | main: `sent` (below) | 3, 4 |
@@ -118,6 +119,8 @@ session for the next step next time.
 
 Status values: `shortlisted` → `cv_ready` → `drafted` → `sent` →
 `interview` / `rejected` / `offer` / `skipped` / `closed`.
+`board_only` (an alert job found only on the job board, scored from the email alone) →
+`shortlisted` / `skipped` once its ad is read (`instructions/1_find_jobs.md`), or `closed`.
 Only the user moves a row to `sent`, by telling you they sent the email or clicked Submit
 ("sent Acme", "I applied to Acme"); then set `status=sent`, `date_sent` = today and
 `next_action` = "follow up in 7 days if no reply", and ask for nothing else.
