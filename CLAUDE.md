@@ -114,7 +114,7 @@ session for the next step next time.
 - Build PDFs with `scripts/build_pdf.sh path/to/file.tex`.
 
 ## applications.csv columns
-`id,date_found,company,role,url,source,location_remote,company_stage,fit_score,status,folder,apply_channel,contact,date_drafted,date_sent,next_action,notes`
+`id,date_found,company,role,url,source,date_posted,location_remote,eligibility,salary,company_stage,requirements,summary,fit_score,reasoning,status,folder,apply_channel,contact,date_drafted,date_sent,next_action,notes`
 
 Status values: `shortlisted` → `cv_ready` → `drafted` → `sent` →
 `interview` / `rejected` / `offer` / `skipped` / `closed`.
