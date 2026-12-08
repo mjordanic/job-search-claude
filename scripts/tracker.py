@@ -35,7 +35,7 @@ Columns and statuses are the ones in CLAUDE.md. Unknown fields and statuses are 
   requirements   must-haves plus key nice-to-haves, short phrases separated by ";"
   summary        2-3 sentences on what the job is, never the full ad text
   reasoning      why the job fits and is worth applying to, its gaps and work mode, or why it
-                 was skipped
+                 was skipped; written before fit_score, which follows from it
   salary         as the ad states it, or "not stated"
   eligibility    contract type and legal limits (B2B ok, employees only / W-2, work
                  authorisation, visa sponsorship, clearance), or "not stated"

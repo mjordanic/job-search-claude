@@ -135,7 +135,9 @@ settings", if it gives one) unless the employer still lists the job.
    Remote limited to the US or to one European country, if the profile allows it: keep it and mark it
    `remote: <country> only (B2B)`, unless it hits a legal-reason hard filter (citizenship,
    clearance, export control, "no contractors / W-2 only", etc.). Score it like any other remote role.
-4. Score each with the rubric in `data/profile/profile.md`. Be honest; a 60 is fine. Deduct
+4. Score each with the rubric in `data/profile/profile.md`, reasoning first: write the job's
+   `reasoning` (format in step 6), then give the score that follows from it, never a score
+   justified afterwards. Be honest; a 60 is fine. Deduct
    for employment type (employees only, no contractors, W-2) only when the ad states it,
    never on a guess from the company or the country.
 5. Quick company check (1–2 searches), only for jobs at or above the shortlist threshold: stage /
@@ -144,11 +146,12 @@ settings", if it gives one) unless the employer still lists the job.
 6. Add every scored job to `data/applications.csv` first, so its tracker `id` exists: status
    `shortlisted` at or above the **shortlist threshold** in `data/profile/profile.md`, else
    `skipped` (so it is not re-found), one call per job:
-   `python3 scripts/tracker.py add company='<Company>' role='<Role>' url='<url>' source=<source> date_posted=<YYYY-MM-DD> location_remote='<where and how>' eligibility='<terms>' salary='<salary>' company_stage='<stage>' requirements='<a; b; c>' summary='<2-3 sentences>' fit_score=<n> reasoning='<why>' status=<shortlisted|skipped>`
-   - `reasoning`, on every row (at most 400 characters in all): why the job fits and is
-     worth applying to, its gaps and work mode, or why it was skipped, e.g.
-     `strong Python and ML match, remote EU: worth applying; no dbt` or
-     `needs deep SQL, not in the CV; on-site`.
+   `python3 scripts/tracker.py add company='<Company>' role='<Role>' url='<url>' source=<source> date_posted=<YYYY-MM-DD> location_remote='<where and how>' eligibility='<terms>' salary='<salary>' company_stage='<stage>' requirements='<a; b; c>' summary='<2-3 sentences>' reasoning='Fit: …; Gaps: …; Work mode: … -> <decision>' fit_score=<n> status=<shortlisted|skipped>`
+   - `reasoning`, on every row, shortlisted and skipped (at most 400 characters in all):
+     write it first; `fit_score` and the decision follow from it. `Fit:` why the job fits
+     and is worth applying to, `Gaps:`, `Work mode:`, then `->` the decision, e.g.
+     `Fit: Python and ML match; Gaps: no dbt; Work mode: remote EU -> apply` or
+     `Fit: title only; Gaps: deep SQL; Work mode: on-site -> skip`.
    - `requirements`, `salary` and `eligibility` are required too; write "not stated" where
      the ad says nothing. A job you record without having opened its posting (dropped on its
      list line) is added as `tracker.py add --list-line … status=skipped` and needs only
