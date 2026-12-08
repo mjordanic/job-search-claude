@@ -48,7 +48,7 @@ loads the browser tools: a JavaScript-only page goes to a `reader` helper and ev
 | "Show the shortlist", "why did #12 score 68?", "skip #12" | main: `tracker.py show`/`set`, `data/shortlists/` | — |
 | "Apply to #12 and Acme", a link, a pasted ad, a company name | `tailoring` helpers, 3–5 jobs each, side by side: step 2, and step 3 for email jobs; they list their form jobs. Then `forms` helpers, one form at a time | 2, 3, 4 |
 | Only a part: "only the CV for #12", "answer these questions for Acme", "prepare, don't draft" | a `tailoring` helper told exactly which parts | 2 (section 0) |
-| The pasted ad text of a `board_only` job | a `search` helper scores it into that row; only then step 2, if they want to apply | 1 ("Board-only jobs") |
+| The pasted ad text of a `board_only` job | a `search` helper scores it into that row; only then step 2, if they want to apply (without the pasted ad, ask for it and stop) | 1 ("Board-only jobs") |
 | "Make the Gmail drafts" for prepared jobs | a `search` helper | 3 |
 | "Fill the form for Acme" | a `forms` helper | 4 |
 | "sent Acme", "submitted Acme" | main: `sent` (below) | 3, 4 |

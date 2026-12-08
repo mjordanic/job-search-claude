@@ -185,6 +185,8 @@ check "alerts: set rejects unknown field" fails "$AE" set linkedin:1234567890 co
 check "alerts: set cannot change the source" fails "$AE" set linkedin:1234567890 source=wellfound
 check "alerts: set accepts a valid status" "$AE" set linkedin:1234567890 status=resolved external_url=https://jobs.example.org/1
 check "alerts: resolved row shown" prints "jobs.example.org/1" "$AE" show resolved
+"$AE" set linkedin:1234567890 notes="hard filter: clearance required" >/dev/null 2>&1
+check "alerts: show carries a resolved row's hard-filter note" prints "hard filter: clearance required" "$AE" show resolved
 check "alerts: unpaired --message-id is an error, not ignored (E9)" fails "$AE" ingest "$J" --source linkedin --message-id
 
 # a board whose email shows no job ids (e.g. Wellfound): key from company + title

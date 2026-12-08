@@ -15,7 +15,8 @@ source. Work through every row. Always:
   (`python3 scripts/alert_emails.py show resolved`) join the candidate list below, with
   `source=<inbox source>-alert` (e.g. `linkedin-alert`), `url=<external_url>` and the board
   link, if any, in `notes`. This step scores, shortlists and records them like every other
-  job (procedure steps 2–7); 1b opened their ads, so each gets a tracker row. Its
+  job (procedure steps 2–7); 1b opened their ads, so each gets a tracker row. One whose inbox
+  notes start with `hard filter:` is `skipped`, its `reasoning` naming that filter. Its
   `board_only` jobs are recorded too ("Board-only jobs").
 - **LinkedIn**: never accessed directly. If the user pastes a LinkedIn link, take company +
   title from their message and find the posting on the company's careers page or ATS board
@@ -113,10 +114,8 @@ The tracker is the one list of them, status `board_only`. On every search, also 
 `python3 scripts/alert_emails.py pending --board-only`
 Judge each **only from what the alert email says** (title, company, location): no search, no
 company check, and never open, fetch or browse the board (linkedin.com, wellfound.com, ...).
-If that line alone hits a hard filter, don't record it:
-`python3 scripts/alert_emails.py set <job_id> status=filtered notes="<which filter>"`.
-Otherwise write the `reasoning` first (format in procedure step 6, at most 400 characters),
-then a rough score with the profile's rubric, and record it, whatever the score:
+Write the `reasoning` first (format in procedure step 6, at most 400 characters),
+then a rough score with the profile's rubric, and record every one, whatever the score:
 `python3 scripts/alert_emails.py record <job_id> reasoning='Fit: …; Gaps: unknown, alert line only; Work mode: … -> open on the board' fit_score=<n>`
 It adds the tracker row (`url` = the inbox's own `board_url`, else "in the <Board> alert of
 <date>"; never a link from an email) and marks the inbox row `promoted`, so a job is recorded
@@ -205,7 +204,8 @@ the candidate says is gone: `status=closed`.
 7. Write `data/shortlists/YYYY-MM-DD.md`: the shortlisted jobs, then the board-only jobs
    recorded in this run, best score first (leave that section out when there are none; all
    open ones: `python3 scripts/tracker.py show --status board_only`). The `#` is the tracker
-   `id`, so "apply to #12" means the same job on every day:
+   `id`, so "apply to #12" means the same job on every day. Scheduled runs never prepare a job
+   from the board-only section:
 
 ```markdown
 # Shortlist YYYY-MM-DD

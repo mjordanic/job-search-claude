@@ -79,7 +79,7 @@ URL, so step 1 lists them with `scripts/ats_jobs.py`.
 
 - Deduct for employment type (e.g. employees only) only when the ad states it, never on a guess.
 - **Shortlist threshold: 65.** Jobs scoring at least this are `shortlisted`; the rest are `skipped`.
-- **Auto-prepare threshold: 75.** Scheduled runs prepare applications only for jobs scoring at least this.
+- **Auto-prepare threshold: 75.** Scheduled runs prepare applications only for jobs scoring at least this, never `board_only` ones.
 
 ## Pipeline settings
 - **Gmail account connected to Claude: TODO.** If it differs from the email on your CV,

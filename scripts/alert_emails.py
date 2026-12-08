@@ -48,7 +48,7 @@ Commands
                       run date (or "never") and exit 1.
   set JOB_ID key=value [key=value ...]
                       update fields, e.g. external_url=... apply_channel=ashby status=resolved
-  show [STATUS]       print the inbox (optionally only one status) as a table.
+  show [STATUS]       print the inbox (optionally only one status) as a table, notes last.
 
 Statuses: new → resolved (found on the employer's site or ATS) / ambiguous (several matching
 postings) / board_only (only on the job board: `record` it, the candidate opens it) / filtered (Claude: does
@@ -334,10 +334,10 @@ def cmd_show(a: argparse.Namespace) -> int:
     if a.status:
         rows = [r for r in rows if r["status"] == a.status]
     w = {"status": 11, "company": 22, "title": 32, "location": 24}
-    print("  ".join(k.ljust(v) for k, v in w.items()) + "  job_id  link (external, else board)")
+    print("  ".join(k.ljust(v) for k, v in w.items()) + "  job_id  link (external, else board)  notes")
     for r in rows:
-        print("  ".join(r[k][:v].ljust(v) for k, v in w.items())
-              + f"  {r['job_id']}  {r['external_url'] or r['board_url'] or '-'}")
+        print(("  ".join(r[k][:v].ljust(v) for k, v in w.items())
+               + f"  {r['job_id']}  {r['external_url'] or r['board_url'] or '-'}  {r['notes']}").rstrip())
     return 0
 
 

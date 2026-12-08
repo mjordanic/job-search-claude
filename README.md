@@ -397,7 +397,7 @@ follow CLAUDE.md and run step 1b."*, *"Create a scheduled task, weekdays at 08:5
 job-search folder: follow CLAUDE.md and run step 1."* and, at a time after step 1 has
 finished, *"Create a scheduled task, weekdays at 09:30, using my job-search folder: follow
 CLAUDE.md, run step 2 for the top 3 jobs at or above the auto-prepare threshold in my profile
-in today's shortlist that are not prepared yet, then step 3 (drafts only), and notify me with
+in today's shortlist that are not prepared yet (none from "Open on the board yourself"), then step 3 (drafts only), and notify me with
 a summary."* Your computer must be on. Scheduled runs never send or submit anything.
 
 ## Updating the pipeline
