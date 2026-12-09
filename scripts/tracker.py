@@ -8,7 +8,9 @@ Commands
                       data/seen.txt, or earlier in the same input. A job whose company + role
                       (ignoring case and punctuation) matches a row found in the last 183 days
                       is a duplicate: dropped, and named on stderr with that row ("same as
-                      tracker #12 (shortlisted, 2026-03-01)"). Exception: if that row is
+                      tracker #12 (shortlisted, 2026-03-01)"). Exceptions: a `board_only` row
+                      is never a duplicate: the job is kept with "known": "board_only #N: ..."
+                      and fills row #N with `set` instead of being added. If that row is
                       `skipped` and the job's "location" differs from the row's
                       location_remote, it is kept with a "known" note. A match with an older
                       row is kept with a "known" note naming it (e.g. "id 12 skipped: US
@@ -145,7 +147,9 @@ class Index:
         """(row this job duplicates, row to name in a "same job?" note); at most one is set.
 
         Duplicate: same company + role as a row found in the last DUPLICATE_DAYS days, unless
-        that row is `skipped` and this job's location differs from its location_remote."""
+        that row is `skipped` and this job's location differs from its location_remote.
+        A `board_only` row (known from the job board only) is never a duplicate: the job is the
+        row's posting, to be filled into it, so the row is returned as the "same job" row."""
         rows = self.names.get(name_key(company, role), []) if name_key(company, role) else []
         if not rows:
             return None, None
@@ -153,7 +157,10 @@ class Index:
         recent = [r for r in rows if (found_on(r) or date.min) >= since]
         if not recent:
             return None, rows[-1]
-        r = max(recent, key=found_on)
+        filled = [r for r in recent if r.get("status") != "board_only"]
+        if not filled:  # only board_only rows: the job is to be filled into one, not dropped
+            return None, max(recent, key=found_on)
+        r = max(filled, key=found_on)
         if r.get("status") == "skipped" and norm(location) and norm(location) != norm(r.get("location_remote", "")):
             return None, r
         return r, None
@@ -164,6 +171,9 @@ def same_as(r: dict) -> str:
 
 
 def describe(r: dict) -> str:
+    if r.get("status") == "board_only":
+        return (f"board_only #{r.get('id')}: this is that row's posting; fill row #{r.get('id')} with "
+                "tracker.py set, add no new row")
     keys = ("reasoning", "notes") if r.get("status") == "skipped" else ("notes",)
     why = "; ".join(v for v in ((r.get(k) or "").strip() for k in keys) if v)
     return f"id {r.get('id')} {r.get('status')}" + (f": {why}" if why else "")

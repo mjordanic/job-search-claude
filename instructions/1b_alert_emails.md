@@ -77,7 +77,10 @@ message as processed. A job whose company + title (case and punctuation ignored)
 of `data/applications.csv` found in the last 183 days is a **duplicate**: it is saved as
 `skipped` with `notes="same as tracker #N (<status>, <date_found>)"`; list those in the
 report. Exception: when that row is `skipped` and the job's location differs from the row's,
-the job stays `new` with a "same job?" note naming the row, as does a match with an older row;
+the job stays `new` with a "same job?" note naming the row, as does a match with an older row
+and a match with a `board_only` row (note `board_only #N ...`: look the job up on the employer's
+site as for any `new` job; if you find it, step 1 fills row #N, if not, set it `board_only` again
+and `record` skips it as a repeat);
 **you** decide whether it is the same job (then `status=skipped notes="same as tracker #N"`)
 or another opening. Every other job is `new`. A job without a `job_id` whose company + title match an earlier inbox row
 (from an earlier email, or listed twice in this one) is also kept, under its own key

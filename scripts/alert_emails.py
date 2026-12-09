@@ -19,6 +19,9 @@ Commands
         New jobs are appended with status `new`. A job whose company + title (case and
         punctuation ignored) match an applications.csv row found in the last 183 days is a
         duplicate: it is saved as `skipped`, notes "same as tracker #N (<status>, <date>)".
+        Exception: a match with a `board_only` row is not a duplicate: the job stays `new`
+        with a note "board_only #N ...", for Claude to look up on the employer's site and,
+        if found, to fill into row #N instead of adding one.
         Exception: if that row is `skipped` and the job's location differs from the row's
         location_remote, it stays `new` with a "same job?" note. A match with an older row,
         or (without a board id) with an earlier inbox row, keeps `new` and gets a note naming
@@ -240,6 +243,11 @@ def cmd_ingest(a: argparse.Namespace) -> int:
         if dup:
             status, notes = "skipped", [same_as(dup)]
             duplicates += 1
+        elif match and match.get("status") == "board_only":
+            notes.append(f"board_only #{match.get('id', '?')} ({match.get('date_found', '')}, "
+                         f"{match.get('location_remote', '') or 'no location'}, {match.get('url', '')}): "
+                         "same job; find it on the employer's site and, if found, fill that row, "
+                         "add no new one")
         elif match:
             notes.append(f"same company + title as applications.csv id {match.get('id', '?')} "
                          f"({match.get('status', '')}, {match.get('date_found', '')}, "
@@ -293,7 +301,8 @@ def cmd_record(a: argparse.Namespace) -> int:
     board = BOARD_NAMES.get(r["source"], r["source"].capitalize())
     url = r["board_url"] or f"in the {board} alert of {r['alert_date']}"
     tracked = tracker_index()
-    dup = tracked.by_url(url) or tracked.duplicate(r["company"], r["title"], r["location"])[0]
+    dup, match = tracked.duplicate(r["company"], r["title"], r["location"])
+    dup = tracked.by_url(url) or dup or (match if match and match.get("status") == "board_only" else None)
     if dup:
         r["status"], r["notes"] = "skipped", same_as(dup)
         write_inbox(rows)
