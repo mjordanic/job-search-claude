@@ -166,12 +166,17 @@ class Index:
         return r, None
 
 
+def fillable(r: dict | None) -> bool:
+    """A `board_only` row found within DUPLICATE_DAYS: the same job's ad is to be filled into it."""
+    return bool(r) and r.get("status") == "board_only" and (found_on(r) or date.min) >= date.today() - timedelta(days=DUPLICATE_DAYS)
+
+
 def same_as(r: dict) -> str:
     return f"same as tracker #{r.get('id')} ({r.get('status')}, {r.get('date_found')})"
 
 
 def describe(r: dict) -> str:
-    if r.get("status") == "board_only":
+    if fillable(r):
         return (f"board_only #{r.get('id')}: this is that row's posting; fill row #{r.get('id')} with "
                 "tracker.py set, add no new row")
     keys = ("reasoning", "notes") if r.get("status") == "skipped" else ("notes",)

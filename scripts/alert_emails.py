@@ -71,7 +71,7 @@ from datetime import date
 from pathlib import Path
 
 import tracker
-from tracker import Index, same_as
+from tracker import Index, fillable, same_as
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -243,7 +243,7 @@ def cmd_ingest(a: argparse.Namespace) -> int:
         if dup:
             status, notes = "skipped", [same_as(dup)]
             duplicates += 1
-        elif match and match.get("status") == "board_only":
+        elif fillable(match):
             notes.append(f"board_only #{match.get('id', '?')} ({match.get('date_found', '')}, "
                          f"{match.get('location_remote', '') or 'no location'}, {match.get('url', '')}): "
                          "same job; find it on the employer's site and, if found, fill that row, "
@@ -302,7 +302,7 @@ def cmd_record(a: argparse.Namespace) -> int:
     url = r["board_url"] or f"in the {board} alert of {r['alert_date']}"
     tracked = tracker_index()
     dup, match = tracked.duplicate(r["company"], r["title"], r["location"])
-    dup = tracked.by_url(url) or dup or (match if match and match.get("status") == "board_only" else None)
+    dup = tracked.by_url(url) or dup or (match if fillable(match) else None)
     if dup:
         r["status"], r["notes"] = "skipped", same_as(dup)
         write_inbox(rows)

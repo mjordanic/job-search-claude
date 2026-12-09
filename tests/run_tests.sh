@@ -538,6 +538,15 @@ echo '{"company": "Gamma Co", "role": "Data Scientist", "url": "https://jobs.exa
 check "board_only: a match with a filled row is still dropped as a duplicate" test "$("$BT" dedupe "$WORK/gamma.jsonl" 2>/dev/null | wc -l)" -eq 0
 check "board_only: that duplicate is still named" prints "same as tracker #3 (shortlisted" \
   sh -c '"$1" dedupe "$2" 2>&1 >/dev/null' _ "$BT" "$WORK/gamma.jsonl"
+# a board_only row older than 183 days is only a "same job?" note: a fresh sighting is recorded
+"$BT" add company=Oldco role="Data Lead" status=board_only reasoning=fits date_found=2020-01-01 url=in-an-old-alert >/dev/null 2>&1
+echo '{"title": "Data Lead", "company": "Oldco", "location": "Remote"}' > "$WORK/oldco.jsonl"
+"$BA" ingest "$WORK/oldco.jsonl" --source wellfound --message-id oldco >/dev/null 2>&1
+check "board_only: an old row does not tell the helper to fill it" sh -c \
+  '! grep "^wellfound:oldco-data-lead," "$1" | grep -q "fill\|board_only #"' _ "$BINB"
+"$BA" set wellfound:oldco-data-lead status=board_only >/dev/null 2>&1
+check "record: a fresh sighting of a board_only row older than 183 days is added" sh -c \
+  '"$1" record wellfound:oldco-data-lead reasoning=fits fit_score=60 && "$1" show promoted | grep -q wellfound:oldco-data-lead' _ "$BA"
 echo '{"job_id": "4200000099", "title": "ML Engineer", "company": "Acme", "location": "Remote, EU"}' > "$WORK/b4.jsonl"
 "$BA" ingest "$WORK/b4.jsonl" --source linkedin --message-id b4 >/dev/null 2>&1
 check "board_only: a later alert for Acme is not skipped at ingest" grep -q "^linkedin:4200000099,.*,new,.*board_only #1 " "$BINB"
