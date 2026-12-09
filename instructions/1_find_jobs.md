@@ -147,8 +147,10 @@ A shortlisted one goes into today's shortlist. A job the candidate says is gone:
    with company, role and location taken from the post's first line (exit 1 if its URL is
    already known or it is a duplicate; exit 0 otherwise, naming any other row with the same
    company + role). That is how a monthly HN repost (new item id) is recognised.
-   A duplicate of a `board_only` row is not dropped when you now have the employer's posting:
-   open and judge it, and fill that row with `tracker.py set` (`url=<posting>`, the board link
+   A job matching a `board_only` row is never dropped as a duplicate: dedupe keeps it with
+   `"known": "board_only #N: ..."` (`tracker.py dedupe --url` prints `new; same company + role
+   as board_only #N ...`). It is that row's employer posting: open and judge it, and fill
+   row #N with `tracker.py set` instead of adding a new row (`url=<posting>`, the board link
    into `notes`, the fields of step 6, `status=shortlisted` or `skipped`; where step 6 leaves
    `fit_score` out, pass it empty, `fit_score=`, to clear the rough score).
 2. **Judge on the list line first.** Triage a long deduplicated list first ("Triage of long

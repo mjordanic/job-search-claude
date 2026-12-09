@@ -518,8 +518,40 @@ check "record: a known board link is not added again" prints "not added, same as
 check "record: the tracker is unchanged" test "$(tail -n +2 "$B/data/applications.csv" | wc -l)" -eq 3
 echo '{"title": "AI Engineer", "company": "Example Labs", "location": "Remote"}' > "$WORK/b3.jsonl"
 "$BA" ingest "$WORK/b3.jsonl" --source wellfound --message-id b3 >/dev/null 2>&1
-check "record: a later alert for a recorded job is skipped at ingest" grep -q \
-  "^wellfound:example-labs-ai-engineer-3,.*,skipped,\"same as tracker #2 (board_only, $TODAY)" "$BINB"
+check "record: a later alert for a board_only job stays new, naming the row" grep -q \
+  "^wellfound:example-labs-ai-engineer-3,.*,new,.*board_only #2 " "$BINB"
+check "record: a repeat of a board_only job is still not recorded twice" prints "not added, same as tracker #2 (board_only" \
+  sh -c '"$1" set wellfound:example-labs-ai-engineer-3 status=board_only >/dev/null && "$1" record wellfound:example-labs-ai-engineer-3 reasoning=fits fit_score=60' _ "$BA"
+check "record: that repeat is skipped, the tracker unchanged" test "$(tail -n +2 "$B/data/applications.csv" | wc -l)" -eq 3
+
+# a board_only row is filled in when the same job turns up with a readable ad (Acme: #1, board_only)
+check "board_only: dedupe --url passes the employer's posting through" prints "new; same company + role as board_only #1" \
+  "$BT" dedupe --url https://jobs.lever.co/acme/aaaa --company Acme --role "ML Engineer" --location "Remote, EU"
+check "board_only: dedupe --url exits 0 for it" "$BT" dedupe --url https://jobs.lever.co/acme/aaaa --company Acme --role "ML Engineer"
+echo '{"company": "Acme", "role": "ML Engineer", "url": "https://jobs.lever.co/acme/aaaa", "location": "Remote, EU"}' > "$WORK/acme.jsonl"
+check "board_only: dedupe keeps the employer's posting" test "$("$BT" dedupe "$WORK/acme.jsonl" 2>/dev/null | wc -l)" -eq 1
+check "board_only: dedupe marks it as updating row #1" prints '"known": "board_only #1:' "$BT" dedupe "$WORK/acme.jsonl"
+check "board_only: dedupe counts no duplicate for it" prints "0 duplicate(s)" \
+  sh -c '"$1" dedupe "$2" 2>&1 >/dev/null' _ "$BT" "$WORK/acme.jsonl"
+echo '{"company": "Gamma Co", "role": "Data Scientist", "url": "https://jobs.example.org/gamma/1"}' > "$WORK/gamma.jsonl"
+"$BT" set 3 status=shortlisted >/dev/null 2>&1
+check "board_only: a match with a filled row is still dropped as a duplicate" test "$("$BT" dedupe "$WORK/gamma.jsonl" 2>/dev/null | wc -l)" -eq 0
+check "board_only: that duplicate is still named" prints "same as tracker #3 (shortlisted" \
+  sh -c '"$1" dedupe "$2" 2>&1 >/dev/null' _ "$BT" "$WORK/gamma.jsonl"
+# a board_only row older than 183 days is only a "same job?" note: a fresh sighting is recorded
+"$BT" add company=Oldco role="Data Lead" status=board_only reasoning=fits date_found=2020-01-01 url=in-an-old-alert >/dev/null 2>&1
+echo '{"title": "Data Lead", "company": "Oldco", "location": "Remote"}' > "$WORK/oldco.jsonl"
+"$BA" ingest "$WORK/oldco.jsonl" --source wellfound --message-id oldco >/dev/null 2>&1
+check "board_only: an old row does not tell the helper to fill it" sh -c \
+  '! grep "^wellfound:oldco-data-lead," "$1" | grep -q "fill\|board_only #"' _ "$BINB"
+"$BA" set wellfound:oldco-data-lead status=board_only >/dev/null 2>&1
+check "record: a fresh sighting of a board_only row older than 183 days is added" sh -c \
+  '"$1" record wellfound:oldco-data-lead reasoning=fits fit_score=60 && "$1" show promoted | grep -q wellfound:oldco-data-lead' _ "$BA"
+echo '{"job_id": "4200000099", "title": "ML Engineer", "company": "Acme", "location": "Remote, EU"}' > "$WORK/b4.jsonl"
+"$BA" ingest "$WORK/b4.jsonl" --source linkedin --message-id b4 >/dev/null 2>&1
+check "board_only: a later alert for Acme is not skipped at ingest" grep -q "^linkedin:4200000099,.*,new,.*board_only #1 " "$BINB"
+check "board_only: that alert is not counted as a duplicate" prints "(0 skipped as duplicates" \
+  sh -c 'echo "{\"job_id\": \"4200000098\", \"title\": \"ML Engineer\", \"company\": \"Acme\"}" > "$2/b5.jsonl" && "$1" ingest "$2/b5.jsonl" --source linkedin --message-id b5' _ "$BA" "$WORK"
 
 # ------------------------------------------------------------------ ats_jobs.py
 AJ="$S/scripts/ats_jobs.py"
