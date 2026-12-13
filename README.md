@@ -126,15 +126,17 @@ Run `python3 scripts/<name>.py --help` for the options.
 **Required:**
 - [Claude Code](https://claude.com/claude-code) (recommended) or Claude Desktop.
 - A claude.ai account on a paid plan (Pro, Max, Ultra, Team or Enterprise), used to sign in. The
-  free plan does not include Claude Code. Claude Code also runs on an API key, but it then loads no
-  claude.ai connectors (no Gmail) and Chrome integration stays off.
+  free plan does not include Claude Code. Claude Code also runs on an API key or a `claude
+  setup-token` token (`CLAUDE_CODE_OAUTH_TOKEN`), but it then loads no claude.ai connectors (no
+  Gmail) and Chrome integration stays off.
 - The Gmail connector ([step 5](#5-connect-gmail)).
 - LaTeX, Poppler, Python and git ([step 1](#1-install)).
 
 **Optional** ([step 6](#6-optional)):
 - The Claude in Chrome extension, for filling web forms.
 - Claude Desktop, for [scheduled runs](#scheduled-runs).
-- A Telegram MCP server, for notifications.
+- A Telegram MCP server, for notifications. It is optional: without it, the summary is in the
+  scheduled task's own completion notification in Claude Desktop, which needs nothing installed.
 
 No global Claude settings (`~/.claude`) are needed: the project ships its own
 `.claude/settings.json`. Outside this folder you set your git name and email, connect Gmail in your
@@ -209,7 +211,8 @@ edit them there; `new_application.sh` prefers those copies.
 ### 5. Connect Gmail
 Claude Code: add the Gmail connector (claude.ai → Settings → Connectors → Gmail). It appears in
 Claude Code when you're signed in there (`/login`) with the same claude.ai account; it is not
-loaded while an API key such as `ANTHROPIC_API_KEY` is active (`/status` shows which is in use).
+loaded while an API key such as `ANTHROPIC_API_KEY` is active (`/status` shows which is in use),
+or while a `claude setup-token` token (`CLAUDE_CODE_OAUTH_TOKEN`) is in use.
 Claude Desktop: Settings → Connectors → Gmail. On Team and Enterprise plans an owner has to enable
 Gmail for the organization first. It's used to read job-alert emails and to create drafts.
 
@@ -233,8 +236,9 @@ Fix those links in Gmail before you press Send; Claude lists the drafts that con
   Claude Code, turn on Chrome integration: start with `claude --chrome`, or run `/chrome` and
   choose to enable it by default. It needs a `/login` with your claude.ai account (not an API key
   or a `claude setup-token` token) and does not work in WSL.
-- **Notifications:** for [scheduled runs](#scheduled-runs), a Telegram MCP server sends you the
-  summary (`instructions/3_draft_and_notify.md`).
+- **Notifications:** for [scheduled runs](#scheduled-runs), a Telegram MCP server is optional.
+  Without it, the summary is in the scheduled task's own completion notification in Claude Desktop,
+  which needs nothing installed (`instructions/3_draft_and_notify.md`).
 
 ## How to use
 
