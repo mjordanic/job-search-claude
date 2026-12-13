@@ -47,22 +47,36 @@ loads the browser tools: a JavaScript-only page goes to a `reader` helper and ev
 | "Show the results page" (yes to that question) | main: `python3 scripts/results_page.py`, which opens it in the browser | 1 (step 10) |
 | "Read my job alerts" / "search without the alerts today" | one `search` helper | 1b / 1 |
 | "Show the shortlist", "why did #12 score 68?", "skip #12" | main: `tracker.py show`/`set`, `data/shortlists/` | — |
-| "Apply to #12 and Acme", a link, a pasted ad, a company name | `tailoring` helpers, 3–5 jobs each, side by side: step 2, and step 3 for email jobs; they list their form jobs. Then `forms` helpers, one form at a time | 2, 3, 4 |
+| "Apply to #12 and Acme", a link, a pasted ad, a company name, or "prepare applications for #12 and #15" | `tailoring` helpers, 3–5 jobs each, side by side, playbook 2. This request must not start a draft helper or a forms helper | 2 |
 | Only a part: "only the CV for #12", "answer these questions for Acme", "prepare, don't draft" | a `tailoring` helper told exactly which parts | 2 (section 0) |
 | The pasted ad text of a `board_only` job | a `search` helper scores it into that row; only then step 2, if they want to apply (without the pasted ad, ask for it and stop) | 1 ("Board-only jobs") |
-| "Make the Gmail drafts" for prepared jobs | a `search` helper | 3 |
+| "Make the Gmail drafts and fill the forms" for prepared jobs | a `search` helper does playbook 3 for prepared email jobs when the ask includes drafts; the main starts `forms` helpers for prepared form jobs when the ask includes forms. No second step 2; then the one-message report | 3, 4 |
 | "Fill the form for Acme" | a `forms` helper | 4 |
 | "sent Acme", "submitted Acme" | main: `sent` (below) | 3, 4 |
 | "Acme rejected me", "interview with Acme on Tuesday" | main: `tracker.py set <id> status=rejected` / `interview` (+ `next_action`) | — |
 | "Set me up"; change the profile, sources or (when asked) the master CV | main | 0 |
 
 The main conversation starts every form helper itself (a helper may be unable to start its
-own). A question a form helper returns goes to the tailoring helper that prepared the job
-(`SendMessage`) to answer in `answers.md`; then the same form helper goes back to fill it.
+own). A question a form helper returns that the CV and profile can answer goes to the tailoring
+helper that prepared the job (`SendMessage`) to answer in `answers.md`; send that form
+helper back only once that heading is present and is not TODO. A question only the user can answer is not sent
+back in that round-trip. Only after the user replies, `SendMessage` each company's answer to
+its tailoring helper to write each returned question heading with that answer, creating the line if absent, then send that job's form helper back only once
+each such heading is present and is not TODO.
+
+**One message after the helpers (drafts and forms):** when this run prepares Gmail drafts and
+forms, write no per-helper updates. Wait until every helper has finished, including form
+helpers and the questions the CV and profile can answer, then send one message grouped by
+company: what is ready (documents / Gmail draft / form left open before Submit), what the user
+must do, and the questions only they can answer; put a failed or unfinished helper under its
+company. An application whose question is still in that message is not prepared. End by saying
+that all applications are prepared, or which are not. Send that message and stop. On a later
+turn, after the user replies, `SendMessage` each company's answer to its tailoring helper to
+write each returned question heading with that answer, creating the line if absent, then send that job's form helper back only once each such heading is present and is not TODO.
 
 **Without helpers (Claude Desktop):** one step per session (or after `/clear`), 1b before 1:
 every turn re-reads the whole conversation, and the state is in files, so a new session loses
-nothing. Step 3 may follow step 2 in the same session (3–5 jobs); forms get a new session.
+nothing. Drafts and forms wait for a separate ask: drafts may follow in the same session (3–5 jobs); forms get a new session.
 When the user asks for several steps at once, do them in order and tell them to start a new
 session for the next step next time.
 
@@ -134,3 +148,9 @@ data (names, emails, phone numbers, companies applied to).
 ## Reporting
 End every step with a short summary: what was done, file paths, anything that needs the
 user's decision (gaps, missing email, questions you could not answer truthfully).
+The conversation that talks to the user ends it with one line naming the next step and the
+words to say, with real ids (a helper adds none):
+- after a search: pick jobs, e.g. "Prepare applications for #12 and #15";
+- after documents only: say the documents are ready, and "Make the Gmail drafts and fill the forms" (only what these jobs need);
+- after drafts and forms: what the user does: fix links, check, press Send / Submit, then say
+  "sent Acme".
