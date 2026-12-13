@@ -7,7 +7,7 @@ The page holds the tracker rows found on that date (default: today): the jobs wh
 (shortlisted and skipped), best score first, then the board_only ones. It only reads the tracker:
 no ad is opened, nothing is searched or scored again, and nothing goes over the network. The file
 (default data/reports/results-YYYY-MM-DD.html) is self-contained and has no server behind it: its
-Prepare drafts buttons and feedback box build a message that the user copies and pastes into Claude.
+Prepare documents buttons and feedback box build a message that the user copies and pastes into Claude.
 """
 from __future__ import annotations
 
@@ -95,7 +95,7 @@ if (typeof document !== "undefined") {
   all("button.prepare").forEach((button) => button.addEventListener("click", () => {
     const pressed = button.getAttribute("aria-pressed") !== "true";
     button.setAttribute("aria-pressed", pressed);
-    button.textContent = pressed ? "Selected ✓" : "Prepare drafts";
+    button.textContent = pressed ? "Selected ✓" : "Prepare documents";
     refresh();
   }));
   feedback.addEventListener("input", refresh);
@@ -155,7 +155,7 @@ def content(column: str, row: dict) -> str:
     url = text(row, "url")
     if column == "prepare":
         return (f'<button type="button" class="prepare" data-id="{html.escape(text(row, "id"))}" '
-                'aria-pressed="false">Prepare drafts</button>')
+                'aria-pressed="false">Prepare documents</button>')
     if column == "id":
         return "#" + html.escape(text(row, "id"))
     if column == "role":
@@ -234,7 +234,7 @@ def page(day: str, rows: list[dict]) -> str:
 <p>{wanted} to apply · {len(read) - wanted} skipped · {len(board)} only on the job board</p>
 {body}<section>
 <h2>Your request</h2>
-<p class="dim">Choose jobs with their Prepare drafts buttons and write any feedback. Copy the request and paste it
+<p class="dim">Choose jobs with their Prepare documents buttons and write any feedback. Copy the request and paste it
 into Claude: the page sends nothing by itself.</p>
 <label for="feedback">Feedback for Claude</label>
 <textarea id="feedback" rows="4"></textarea>

@@ -722,8 +722,8 @@ results_csv '[
  {"id": "15", "company": "Beta", "role": "Analyst", "status": "skipped", "fit_score": "50"},
  {"id": "16", "company": "Gamma", "role": "Data Lead", "status": "board_only", "fit_score": "60"}]'
 "$RP" --no-open --date 2020-03-02 --out "$PAGE" >/dev/null 2>&1
-check "results: a Prepare drafts button on every read job" \
-  test "$(prepare_buttons read "$PAGE")" = "12 Prepare drafts,15 Prepare drafts"
+check "results: a Prepare documents button on every read job" \
+  test "$(prepare_buttons read "$PAGE")" = "12 Prepare documents,15 Prepare documents"
 check "results: no button on a board-only job" test -z "$(prepare_buttons board "$PAGE")"
 check "results: a feedback box" contains "$PAGE" '<textarea id="feedback"'
 check "results: a box showing the request" contains "$PAGE" '<textarea id="request" readonly'
