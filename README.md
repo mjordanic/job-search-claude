@@ -18,7 +18,7 @@ the EU, for remote tech roles; see [Who this is for](#who-this-is-for) for what 
 ```
 Job-alert emails ──────┐
 Job boards, HN, ATSs ──┼─► 1. find & score ─► 2. prepare documents ─► 3. Gmail draft ─► you send
-Target companies ──────┘                                             └─► 4. fill web form ─► you submit
+Target companies ──────┘                                           └─► 4. fill web form ─► you submit
 ```
 
 ## How it works
