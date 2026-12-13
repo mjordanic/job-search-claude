@@ -58,9 +58,11 @@ loads the browser tools: a JavaScript-only page goes to a `reader` helper and ev
 
 The main conversation starts every form helper itself (a helper may be unable to start its
 own). A question a form helper returns that the CV and profile can answer goes to the tailoring
-helper that prepared the job (`SendMessage`) to answer in `answers.md`; then the same form
-helper goes back to fill it. A question only the user can answer is not sent back in that
-round-trip. Only after the user replies, `SendMessage` that reply to the helper that asked.
+helper that prepared the job (`SendMessage`) to answer in `answers.md`; send that form
+helper back only once the line is not TODO. A question only the user can answer is not sent
+back in that round-trip. Only after the user replies, `SendMessage` each company's answer to
+its tailoring helper to replace that TODO, then send that job's form helper back only once
+the line is not TODO.
 
 **One message after the helpers (drafts and forms):** when this run prepares Gmail drafts and
 forms, write no per-helper updates. Wait until every helper has finished, including form
@@ -69,7 +71,8 @@ company: what is ready (documents / Gmail draft / form left open before Submit),
 must do, and the questions only they can answer; put a failed or unfinished helper under its
 company. An application whose question is still in that message is not prepared. End by saying
 that all applications are prepared, or which are not. Send that message and stop. On a later
-turn, after the user replies, `SendMessage` that reply to the helper that asked.
+turn, after the user replies, `SendMessage` each company's answer to its tailoring helper to
+replace that TODO, then send that job's form helper back only once the line is not TODO.
 
 **Without helpers (Claude Desktop):** one step per session (or after `/clear`), 1b before 1:
 every turn re-reads the whole conversation, and the state is in files, so a new session loses
