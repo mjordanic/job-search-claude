@@ -104,5 +104,5 @@ when it starts the helper. Change a line to change that helper for good, or tell
 `.claude/settings.json`; `/model` changes it for one session (README, "Models").
 - search: sonnet (steps 1b and 1: judging lists, hard filters, scoring; Gmail drafts made on their own)
 - reader: haiku (reads alert emails, job pages and long lists; decides nothing)
-- tailoring: opus (step 2: CV, cover letter, answers, and step 3 drafts for its own jobs)
+- tailoring: opus (step 2: CV, cover letter, answers)
 - forms: sonnet (step 4: fills one web form in the browser)

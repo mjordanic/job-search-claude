@@ -267,18 +267,7 @@ job on every day. A company name works too.
 For each job Claude checks that you can apply (country, work mode), researches the company,
 tailors a copy of your CV, writes a cover letter when the ad asks for one or the application
 goes by email, and answers the form's questions. Anything the ad wants and you do not have
-goes into a "Gaps" list, never into the CV. Then:
-
-- **Email job:** a Gmail draft with the PDFs attached. Fix the links in the draft (Gmail's
-  connector wraps them), read it, press Send.
-- **Form job:** the form is filled in your Chrome and left open before Submit. Check it, tick
-  the consent boxes, press Submit.
-
-Then say:
-
-> sent #12
->
-> submitted Example Co
+goes into a "Gaps" list, never into the CV. Drafts and forms wait until you ask (next section).
 
 Give it 3–5 jobs at a time. May need you: a job whose country list leaves yours out; answers
 only you know (marked TODO); CAPTCHAs, accounts and sign-in codes.
@@ -292,13 +281,22 @@ only you know (marked TODO); CAPTCHAs, accounts and sign-in codes.
 > Answer these application questions for Acme, at most 150 words each: "Why us?", "Describe a
 > project you led."
 >
-> Prepare the applications for #12 and #15, but do not draft or fill anything yet.
+> Prepare the applications for #12 and #15.
 
 Later:
 
-> Make the Gmail drafts.
+> Make the Gmail drafts and fill the forms.
+
+- **Email job:** a Gmail draft with the PDFs attached. Fix the links in the draft (Gmail's
+  connector wraps them), read it, press Send.
+- **Form job:** the form is filled in your Chrome and left open before Submit. Check it, tick
+  the consent boxes, press Submit.
+
+Then say:
+
+> sent #12
 >
-> Fill in the form for #15.
+> submitted Example Co
 
 Claude does only what you asked, in the job's existing folder when there is one, and writes
 what it left out in the folder's `notes.md`.
@@ -346,7 +344,7 @@ Save your data when you like:
 | Your conversation | Sonnet | It routes, keeps the tracker and talks to you; Opus rates would buy nothing there |
 | `search`: steps 1b and 1, Gmail drafts on their own | Sonnet | It judges, applies the hard filters and scores, which needs more than Haiku, but writes little |
 | `reader`: alert emails, job pages, long job lists | Haiku | Reading only: it turns a long email or page into a few lines and decides nothing; the `search` helper confirms every drop. Cheap and accurate enough (17 Haiku readers cost $0.30 together in one search) |
-| `tailoring`: CV, cover letter, answers (and the drafts for its own jobs) | Opus | This is what the employer reads, and where "nothing is invented" is checked: quality matters most here |
+| `tailoring`: CV, cover letter, answers | Opus | This is what the employer reads, and where "nothing is invented" is checked: quality matters most here |
 | `forms`: one web form at a time | Sonnet | It copies prepared answers only. Haiku was tried on five real forms and left a required field empty while reporting it filled |
 
 Forms and JavaScript-only pages always run in a helper: loading the browser tools into a long
@@ -385,7 +383,7 @@ Your costs depend on how many alerts, sources and jobs you have.
 
 Claude Desktop has no helpers, so do one step per conversation (or `/clear` between steps):
 "Read my job alerts", then "Run a job search", then "Prepare applications for #12, #15 and
-#16" (3–5 jobs; "Make the Gmail drafts" may follow in the same conversation), and each form in
+#16" (3–5 jobs; "Make the Gmail drafts and fill the forms" may follow in the same conversation), and each form in
 a new conversation. Pick the model from the table with the model menu before each step. Each
 conversation re-reads itself on every turn, so mixing steps would pay for the alert emails
 again on every turn of the search.
