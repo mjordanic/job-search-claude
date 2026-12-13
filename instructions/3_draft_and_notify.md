@@ -52,10 +52,8 @@ Needs you: <TODOs, missing emails, questions>
 Folder: data/applications/<…>
 ```
 
-Channels, in order of preference:
-1. Telegram, if a Telegram tool is available (bot token configured by the user).
-2. Otherwise the scheduled task's own completion notification in Claude Desktop: put the
-   summary as the final message.
+Send it through the scheduled task's own completion notification in Claude Desktop, by putting
+the summary as the final message.
 
 ## After the user sends
 Claude never sends. The user reviews the draft, fixes its links in Gmail and presses Send.
