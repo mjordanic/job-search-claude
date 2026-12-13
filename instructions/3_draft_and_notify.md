@@ -40,8 +40,9 @@ If the channel is a form/ATS: no draft; status stays `cv_ready`, `next_action` =
 (see `4_browser_forms.md`, only when the user asks).
 
 ## Notification
-Send one summary per run (not one per job). With helpers, the main conversation sends it after
-all of them have finished; a helper only returns its lines.
+Send one summary per run (not one per job). A helper only returns its lines. When this run also
+fills forms, the main conversation sends the one message after the helpers in `CLAUDE.md`, once
+every helper has finished. Otherwise send:
 
 ```
 Job search, <date>

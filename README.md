@@ -383,8 +383,8 @@ Your costs depend on how many alerts, sources and jobs you have.
 
 Claude Desktop has no helpers, so do one step per conversation (or `/clear` between steps):
 "Read my job alerts", then "Run a job search", then "Prepare applications for #12, #15 and
-#16" (3–5 jobs; "Make the Gmail drafts and fill the forms" may follow in the same conversation), and each form in
-a new conversation. Pick the model from the table with the model menu before each step. Each
+#16" (3–5 jobs). "Make the Gmail drafts and fill the forms" is the next ask: drafts may follow
+in the same conversation, and each form is a new one. Pick the model from the table with the model menu before each step. Each
 conversation re-reads itself on every turn, so mixing steps would pay for the alert emails
 again on every turn of the search.
 
