@@ -24,7 +24,9 @@
       "Bash(python3 scripts/alert_emails.py *)",
       "Bash(python3 scripts/ats_jobs.py *)",
       "Bash(python3 scripts/hn_jobs.py)",
-      "Bash(python3 scripts/hn_jobs.py *)"
+      "Bash(python3 scripts/hn_jobs.py *)",
+      "Bash(python3 scripts/results_page.py)",
+      "Bash(python3 scripts/results_page.py *)"
     ]
   }
 }

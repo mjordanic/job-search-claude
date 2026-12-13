@@ -43,7 +43,8 @@ loads the browser tools: a JavaScript-only page goes to a `reader` helper and ev
 
 | Request (examples) | Who does it | Playbook |
 |---|---|---|
-| "Run a job search" | a `search` helper for 1b, then a new `search` helper for 1 | 1b, 1 |
+| "Run a job search" | a `search` helper for 1b, then a new `search` helper for 1; then main asks whether the user wants the results page | 1b, 1 |
+| "Show the results page" (yes to that question) | main: `python3 scripts/results_page.py`, which opens it in the browser | 1 (step 10) |
 | "Read my job alerts" / "search without the alerts today" | one `search` helper | 1b / 1 |
 | "Show the shortlist", "why did #12 score 68?", "skip #12" | main: `tracker.py show`/`set`, `data/shortlists/` | — |
 | "Apply to #12 and Acme", a link, a pasted ad, a company name | `tailoring` helpers, 3–5 jobs each, side by side: step 2, and step 3 for email jobs; they list their form jobs. Then `forms` helpers, one form at a time | 2, 3, 4 |
