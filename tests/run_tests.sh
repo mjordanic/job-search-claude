@@ -696,18 +696,24 @@ check "results: CSV text shows as written" \
 check "results: CSV text is never markup" sh -c '! grep -q "<img\|<script>alert\|<b>bold" "$1"' _ "$PAGE"
 check "results: only http(s) urls become links" not_contains "$PAGE" 'href="javascript:'
 
-# attrs TABLE FILE: data-id of every Apply button in that table
-apply_ids() {
+# prepare_buttons TABLE FILE: "data-id label" of every per-job button in that table, joined by ","
+prepare_buttons() {
   python3 - "$@" <<'EOF'
 import sys
 from html.parser import HTMLParser
 table, path = sys.argv[1:]
 class P(HTMLParser):
-    inside, out = False, []
+    inside, button, out = False, None, []
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         if tag == "table": self.inside = a.get("id") == table
-        elif tag == "button" and self.inside and a.get("class") == "apply": self.out.append(a.get("data-id"))
+        elif tag == "button" and self.inside: self.button = [a.get("data-id"), ""]
+    def handle_endtag(self, tag):
+        if tag == "table": self.inside = False
+        elif tag == "button" and self.button:
+            self.out.append(" ".join(self.button)); self.button = None
+    def handle_data(self, data):
+        if self.button: self.button[1] += data
 p = P(); p.feed(open(path, encoding="utf-8").read()); print(",".join(p.out))
 EOF
 }
@@ -716,8 +722,9 @@ results_csv '[
  {"id": "15", "company": "Beta", "role": "Analyst", "status": "skipped", "fit_score": "50"},
  {"id": "16", "company": "Gamma", "role": "Data Lead", "status": "board_only", "fit_score": "60"}]'
 "$RP" --no-open --date 2020-03-02 --out "$PAGE" >/dev/null 2>&1
-check "results: an Apply button on every read job" test "$(apply_ids read "$PAGE")" = "12,15"
-check "results: no Apply button on a board-only job" test -z "$(apply_ids board "$PAGE")"
+check "results: a Prepare drafts button on every read job" \
+  test "$(prepare_buttons read "$PAGE")" = "12 Prepare drafts,15 Prepare drafts"
+check "results: no button on a board-only job" test -z "$(prepare_buttons board "$PAGE")"
 check "results: a feedback box" contains "$PAGE" '<textarea id="feedback"'
 check "results: a box showing the request" contains "$PAGE" '<textarea id="request" readonly'
 check "results: a Copy request button" contains "$PAGE" '>Copy request</button>'
@@ -730,8 +737,8 @@ if command -v node >/dev/null 2>&1; then
 print("console.log(requestText(JSON.parse(process.argv[2]), process.argv[3]))")' "$PAGE" > "$WORK/request.js"
   asks() { node "$WORK/request.js" "$1" "$2"; }
   check "results: request names the chosen jobs and the feedback" \
-    test "$(asks '["12","15"]' 'fewer agencies')" = "Prepare applications for #12, #15. Feedback: fewer agencies"
-  check "results: request with jobs only" test "$(asks '["12"]' '  ')" = "Prepare applications for #12."
+    test "$(asks '["12","15"]' 'fewer agencies')" = "Prepare documents for #12, #15. Feedback: fewer agencies"
+  check "results: request with jobs only" test "$(asks '["12"]' '  ')" = "Prepare documents for #12."
   check "results: request with feedback only" test "$(asks '[]' ' no junior roles ')" = "Feedback: no junior roles"
   check "results: nothing chosen, nothing to copy" test -z "$(asks '[]' '')"
 else

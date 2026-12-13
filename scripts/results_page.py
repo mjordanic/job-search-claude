@@ -7,7 +7,7 @@ The page holds the tracker rows found on that date (default: today): the jobs wh
 (shortlisted and skipped), best score first, then the board_only ones. It only reads the tracker:
 no ad is opened, nothing is searched or scored again, and nothing goes over the network. The file
 (default data/reports/results-YYYY-MM-DD.html) is self-contained and has no server behind it: its
-Apply buttons and feedback box build a message that the user copies and pastes into Claude.
+Prepare drafts buttons and feedback box build a message that the user copies and pastes into Claude.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from pathlib import Path
 import tracker
 
 # (column, heading)
-READ_COLUMNS = (("apply", "Apply"), ("id", "#"), ("company", "Company"), ("role", "Role"), ("score", "Score"),
+READ_COLUMNS = (("prepare", "Prepare"), ("id", "#"), ("company", "Company"), ("role", "Role"), ("score", "Score"),
                 ("recommendation", "Recommendation"), ("reasoning", "Reasoning"), ("summary", "Summary"),
                 ("requirements", "Requirements"))
 # only the columns with a value in some board_only row are shown
@@ -62,7 +62,7 @@ td[data-col="id"] { color: var(--dim); white-space: nowrap; }
 .no { color: var(--dim); }
 button { font: inherit; padding: .35rem .9rem; border: 1px solid var(--accent); border-radius: 6px;
   background: transparent; color: var(--accent); cursor: pointer; white-space: nowrap; }
-button.copy, button.apply[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+button.copy, button.prepare[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .bar { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem;
   padding: .5rem .7rem; background: var(--panel); border: 1px solid var(--line); border-top-width: 2px; }
 .bar:not(:has(button)):has(.slider[hidden]) { display: none; }
@@ -75,7 +75,7 @@ label { font-weight: 600; }
 SCRIPT = """
 function requestText(ids, feedback) {
   const parts = [];
-  if (ids.length) parts.push("Prepare applications for " + ids.map((id) => "#" + id).join(", ") + ".");
+  if (ids.length) parts.push("Prepare documents for " + ids.map((id) => "#" + id).join(", ") + ".");
   if (feedback.trim()) parts.push("Feedback: " + feedback.trim());
   return parts.join(" ");
 }
@@ -84,7 +84,7 @@ if (typeof document !== "undefined") {
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];
   const feedback = document.getElementById("feedback");
   const output = document.getElementById("request");
-  const chosen = () => all("button.apply[aria-pressed=true]").map((button) => button.dataset.id);
+  const chosen = () => all("button.prepare[aria-pressed=true]").map((button) => button.dataset.id);
   const say = (message) => all(".status").forEach((status) => { status.textContent = message; });
   const refresh = () => {
     output.value = requestText(chosen(), feedback.value);
@@ -92,10 +92,10 @@ if (typeof document !== "undefined") {
     say("");
   };
 
-  all("button.apply").forEach((button) => button.addEventListener("click", () => {
+  all("button.prepare").forEach((button) => button.addEventListener("click", () => {
     const pressed = button.getAttribute("aria-pressed") !== "true";
     button.setAttribute("aria-pressed", pressed);
-    button.textContent = pressed ? "Selected ✓" : "Apply";
+    button.textContent = pressed ? "Selected ✓" : "Prepare drafts";
     refresh();
   }));
   feedback.addEventListener("input", refresh);
@@ -153,9 +153,9 @@ def is_link(url: str) -> bool:
 def content(column: str, row: dict) -> str:
     """The escaped HTML of one cell."""
     url = text(row, "url")
-    if column == "apply":
-        return (f'<button type="button" class="apply" data-id="{html.escape(text(row, "id"))}" '
-                'aria-pressed="false">Apply</button>')
+    if column == "prepare":
+        return (f'<button type="button" class="prepare" data-id="{html.escape(text(row, "id"))}" '
+                'aria-pressed="false">Prepare drafts</button>')
     if column == "id":
         return "#" + html.escape(text(row, "id"))
     if column == "role":
@@ -234,7 +234,7 @@ def page(day: str, rows: list[dict]) -> str:
 <p>{wanted} to apply · {len(read) - wanted} skipped · {len(board)} only on the job board</p>
 {body}<section>
 <h2>Your request</h2>
-<p class="dim">Choose jobs with their Apply buttons and write any feedback. Copy the request and paste it
+<p class="dim">Choose jobs with their Prepare drafts buttons and write any feedback. Copy the request and paste it
 into Claude: the page sends nothing by itself.</p>
 <label for="feedback">Feedback for Claude</label>
 <textarea id="feedback" rows="4"></textarea>

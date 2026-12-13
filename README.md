@@ -288,8 +288,8 @@ opens in your browser, with no server and nothing sent anywhere:
   recommendation (apply = shortlisted, skip = skipped), reasoning, summary and requirements;
 - below, the jobs found only on a job board, with what the alert email told;
 - a slider that stays at the bottom of the window, to move a wide table sideways;
-- **Apply** buttons to pick jobs, a feedback box, and **Copy request**, which copies a message
-  such as `Prepare applications for #12, #15. Feedback: …` for you to paste into Claude.
+- **Prepare drafts** buttons to pick jobs, a feedback box, and **Copy request**, which copies a
+  message such as `Prepare documents for #12, #15. Feedback: …` for you to paste into Claude.
 
 ### 2. Choose jobs
 
