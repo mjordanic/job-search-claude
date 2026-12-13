@@ -92,8 +92,10 @@ from text. Use the Claude in Chrome tools like this:
 7. If the form expired or reset, fill it again and tell them.
 8. Questions returned without an answer: the session or tailoring helper that prepared the
    application writes them into `answers.md` (step 2, section 6; TODO when there is no true
-   answer) and re-runs `scripts/check_placeholders.py` and `scripts/check_links.py` on it; then
-   whoever started the form helper sends it back (`SendMessage` keeps its tab and context) to fill them.
+   answer) and re-runs `scripts/check_placeholders.py` and `scripts/check_links.py` on it.
+   Where there is a true answer, whoever started the form helper sends it back (`SendMessage`
+   keeps its tab and context) to fill them. Where the line stays TODO, whoever started the
+   form helper sends it back only after the user replies.
 
 ## Hand-over message (to the user)
 ```
