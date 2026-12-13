@@ -135,8 +135,6 @@ Run `python3 scripts/<name>.py --help` for the options.
 **Optional** ([step 6](#6-optional)):
 - The Claude in Chrome extension, for filling web forms.
 - Claude Desktop, for [scheduled runs](#scheduled-runs).
-- A Telegram MCP server, for notifications. It is optional: without it, the summary is in the
-  scheduled task's own completion notification in Claude Desktop, which needs nothing installed.
 
 No global Claude settings (`~/.claude`) are needed: the project ships its own
 `.claude/settings.json`. Outside this folder you set your git name and email, connect Gmail in your
@@ -236,9 +234,9 @@ Fix those links in Gmail before you press Send; Claude lists the drafts that con
   Claude Code, turn on Chrome integration: start with `claude --chrome`, or run `/chrome` and
   choose to enable it by default. It needs a `/login` with your claude.ai account (not an API key
   or a `claude setup-token` token) and does not work in WSL.
-- **Notifications:** for [scheduled runs](#scheduled-runs), a Telegram MCP server is optional.
-  Without it, the summary is in the scheduled task's own completion notification in Claude Desktop,
-  which needs nothing installed (`instructions/3_draft_and_notify.md`).
+- **Notifications:** for [scheduled runs](#scheduled-runs), the summary is in the scheduled task's
+  own completion notification in Claude Desktop, which needs nothing installed
+  (`instructions/3_draft_and_notify.md`).
 
 ## How to use
 
