@@ -208,7 +208,7 @@ A shortlisted one goes into today's shortlist. A job the candidate says is gone:
 7. Write `data/shortlists/YYYY-MM-DD.md`: the shortlisted jobs, then the board-only jobs
    recorded in this run, best score first (leave that section out when there are none; all
    open ones: `python3 scripts/tracker.py show --status board_only`). The `#` is the tracker
-   `id`, so "apply to #12" means the same job on every day. Scheduled runs never prepare a job
+   `id`, so "prepare documents for #12" means the same job on every day. Scheduled runs never prepare a job
    from the board-only section:
 
 ```markdown

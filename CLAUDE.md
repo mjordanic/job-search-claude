@@ -1,6 +1,6 @@
 # Instructions for Claude: job application pipeline
 
-You are helping the user (the candidate) find jobs that fit the profile and prepare applications.
+You are helping the user (the candidate) find jobs that fit the profile, prepare documents for them and prepare applications.
 Read this file fully before doing anything in this folder.
 
 ## Layout: scaffold vs. personal data
@@ -25,9 +25,9 @@ Whoever does a step reads, before it:
 | 0. Setup (when needed) | `instructions/0_setup.md` | `data/`, a filled profile, the master CV, sources |
 | 1b. Alert emails (every search, before 1) | `instructions/1b_alert_emails.md` | `data/alerts/inbox.csv`; jobs found on the employer's site (`resolved`) are scored and added in step 1, jobs only on the board (`board_only`) are added there from the email alone |
 | 1. Find jobs | `instructions/1_find_jobs.md` | `data/shortlists/YYYY-MM-DD.md` (`#` = tracker id), new rows in `data/applications.csv` (status `shortlisted`, `skipped` or `board_only`) |
-| 2. Tailor application | `instructions/2_tailor_application.md` | `data/applications/YYYY-MM-DD_Company_Role/` with CV, (cover letter), email, (answers) |
-| 3. Draft & notify | `instructions/3_draft_and_notify.md` | Gmail draft, status `drafted`, notification to the user |
-| 4. Web forms (on request only) | `instructions/4_browser_forms.md` | Form filled and left open before Submit; the user checks it and clicks Submit |
+| 2. Prepare documents | `instructions/2_tailor_application.md` | `data/applications/YYYY-MM-DD_Company_Role/` with CV, (cover letter), email, (answers) |
+| 3. Prepare application (email) | `instructions/3_draft_and_notify.md` | Gmail draft, status `drafted`, notification to the user |
+| 4. Prepare application (web form, on request only) | `instructions/4_browser_forms.md` | Form filled and left open before Submit; the user checks it and clicks Submit |
 
 Each job has one channel: an email job gets a Gmail draft and no form, a form job a form and
 no draft.
@@ -47,10 +47,10 @@ loads the browser tools: a JavaScript-only page goes to a `reader` helper and ev
 | "Show the results page" (yes to that question) | main: `python3 scripts/results_page.py`, which opens it in the browser | 1 (step 10) |
 | "Read my job alerts" / "search without the alerts today" | one `search` helper | 1b / 1 |
 | "Show the shortlist", "why did #12 score 68?", "skip #12" | main: `tracker.py show`/`set`, `data/shortlists/` | — |
-| "Apply to #12 and Acme", a link, a pasted ad, a company name, or "prepare applications for #12 and #15" | `tailoring` helpers, 3–5 jobs each, side by side, playbook 2. This request must not start a draft helper or a forms helper | 2 |
-| Only a part: "only the CV for #12", "answer these questions for Acme", "prepare, don't draft" | a `tailoring` helper told exactly which parts | 2 (section 0) |
+| "Prepare documents for #12 and #15", a link, a pasted ad or a company name | `tailoring` helpers, 3–5 jobs each, side by side, playbook 2. This request must not start a draft helper or a forms helper | 2 |
+| Only a part: "only the CV for #12", "answer these questions for Acme", "prepare documents, don't draft" | a `tailoring` helper told exactly which parts | 2 (section 0) |
 | The pasted ad text of a `board_only` job | a `search` helper scores it into that row; only then step 2, if they want to apply (without the pasted ad, ask for it and stop) | 1 ("Board-only jobs") |
-| "Make the Gmail drafts and fill the forms" for prepared jobs | a `search` helper does playbook 3 for prepared email jobs when the ask includes drafts; the main starts `forms` helpers for prepared form jobs when the ask includes forms. No second step 2; then the one-message report | 3, 4 |
+| "Prepare the applications for #12 and #15" (jobs whose documents are ready) | a `search` helper does playbook 3 for the email jobs; the main starts `forms` helpers for the form jobs; an ask for only drafts or only forms does only those. No second step 2; then the one-message report. A job without documents gets step 2 only: say so | 3, 4 |
 | "Fill the form for Acme" | a `forms` helper | 4 |
 | "sent Acme", "submitted Acme" | main: `sent` (below) | 3, 4 |
 | "Acme rejected me", "interview with Acme on Tuesday" | main: `tracker.py set <id> status=rejected` / `interview` (+ `next_action`) | — |
@@ -150,7 +150,9 @@ End every step with a short summary: what was done, file paths, anything that ne
 user's decision (gaps, missing email, questions you could not answer truthfully).
 The conversation that talks to the user ends it with one line naming the next step and the
 words to say, with real ids (a helper adds none):
-- after a search: pick jobs, e.g. "Prepare applications for #12 and #15";
-- after documents only: say the documents are ready, and "Make the Gmail drafts and fill the forms" (only what these jobs need);
-- after drafts and forms: what the user does: fix links, check, press Send / Submit, then say
+- after a search: pick jobs, e.g. "Prepare documents for #12 and #15";
+- after documents only: say which documents are ready and ask whether to prepare the application,
+  naming what each job needs (a Gmail draft for an email job, the form filled in the browser for a
+  form job), e.g. "Prepare the applications for #12 and #15";
+- after preparing applications: what the user does: fix links, check, press Send / Submit, then say
   "sent Acme".

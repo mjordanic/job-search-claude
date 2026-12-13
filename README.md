@@ -17,11 +17,14 @@ the EU, for remote tech roles; see [Who this is for](#who-this-is-for) for what 
 
 ```
 Job-alert emails ──────┐
-Job boards, HN, ATSs ──┼─► 1. find & score ─► 2. tailor CV/letter ─► 3. Gmail draft ─► you send
-Target companies ──────┘                                          └─► 4. fill web form ─► you submit
+Job boards, HN, ATSs ──┼─► 1. find & score ─► 2. prepare documents ─► 3. Gmail draft ─► you send
+Target companies ──────┘                                             └─► 4. fill web form ─► you submit
 ```
 
 ## How it works
+
+Step 2 is **prepare documents**. Steps 3 and 4 are **prepare application**: a Gmail draft for an
+email job, a filled form for a form job.
 
 | Step | Playbook | What Claude does |
 |---|---|---|
@@ -304,9 +307,9 @@ opens in your browser, with no server and nothing sent anywhere:
 The `#` is the job's number in the tracker (`data/applications.csv`), so "#12" means the same
 job on every day. A company name works too.
 
-### 3. Apply
+### 3. Prepare documents
 
-> Apply to #12, #15 and Example Co.
+> Prepare documents for #12, #15 and Example Co.
 
 For each job Claude checks that you can apply (country, work mode), researches the company,
 tailors a copy of your CV, writes a cover letter when the ad asks for one or the application
@@ -316,20 +319,20 @@ goes into a "Gaps" list, never into the CV. Drafts and forms wait until you ask 
 Give it 3–5 jobs at a time. May need you: a job whose country list leaves yours out; answers
 only you know (marked TODO); CAPTCHAs, accounts and sign-in codes.
 
-### 4. Only a part
+### 4. Only a part, and prepare application
 
 > Tailor my CV for #12. No cover letter, no form.
 >
-> Write a cover letter for the Example Co application you prepared.
+> Add a cover letter to the documents you prepared for Example Co.
 >
 > Answer these application questions for Acme, at most 150 words each: "Why us?", "Describe a
 > project you led."
 >
-> Prepare the applications for #12 and #15.
+> Prepare documents for #12 and #15.
 
 Later:
 
-> Make the Gmail drafts and fill the forms.
+> Prepare the applications for #12 and #15.
 
 - **Email job:** a Gmail draft with the PDFs attached. Fix the links in the draft (Gmail's
   connector wraps them), read it, press Send.
@@ -347,9 +350,9 @@ what it left out in the folder's `notes.md`.
 
 ### 5. A job you found yourself
 
-> Apply to this job: https://jobs.example.org/acme/senior-analyst
+> Prepare documents for this job: https://jobs.example.org/acme/senior-analyst
 >
-> Prepare an application for this job at Acme: (paste the description)
+> Prepare documents for this job at Acme: (paste the description)
 >
 > Does Acme have anything open that fits me?
 >
@@ -399,7 +402,7 @@ To change a model:
 - **A helper, for good:** edit the line under "Models" at the end of
   `data/profile/profile.md` (`haiku`, `sonnet` or `opus`), or tell Claude: "use sonnet
   for tailoring from now on". It is your data, so `git pull` never changes it.
-- **A helper, once:** say it. "Apply to #12; use Sonnet for the tailoring."
+- **A helper, once:** say it. "Prepare documents for #12; use Sonnet for the tailoring."
 - **Your conversation, now:** `/model opus` (or another). It lasts for this session: the next
   start in this folder uses the project's setting again.
 - **Your conversation, from the start:** `claude --model opus` for one start, or for good
@@ -428,9 +431,9 @@ plan's limits (usage credits, if you turn them on, are charged).
 ### Without helpers (Claude Desktop)
 
 Claude Desktop has no helpers, so do one step per conversation (or `/clear` between steps):
-"Read my job alerts", then "Run a job search", then "Prepare applications for #12, #15 and
-#16" (3–5 jobs). "Make the Gmail drafts and fill the forms" is the next ask: drafts may follow
-in the same conversation, and each form is a new one. Pick the model from the table with the model menu before each step. Each
+"Read my job alerts", then "Run a job search", then "Prepare documents for #12, #15 and
+#16" (3–5 jobs). "Prepare the applications for #12, #15 and #16" is the next ask: drafts may
+follow in the same conversation, and each form is a new one. Pick the model from the table with the model menu before each step. Each
 conversation re-reads itself on every turn, so mixing steps would pay for the alert emails
 again on every turn of the search.
 
