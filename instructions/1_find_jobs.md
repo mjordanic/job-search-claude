@@ -253,5 +253,5 @@ Scored from the alert email only. Paste an ad's text to have it scored in full.
     from an earlier day). It makes the page from that day's rows of `data/applications.csv` and
     opens it in the user's browser; if it says it could not, give the user the file path. For
     the page, never open an ad and never search or score again. On the page the user picks jobs,
-    writes feedback and copies a message ("Prepare applications for #12, #15. Feedback: …") to
+    writes feedback and copies a message ("Prepare documents for #12, #15. Feedback: …") to
     paste here.
