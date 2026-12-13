@@ -553,6 +553,191 @@ check "board_only: a later alert for Acme is not skipped at ingest" grep -q "^li
 check "board_only: that alert is not counted as a duplicate" prints "(0 skipped as duplicates" \
   sh -c 'echo "{\"job_id\": \"4200000098\", \"title\": \"ML Engineer\", \"company\": \"Acme\"}" > "$2/b5.jsonl" && "$1" ingest "$2/b5.jsonl" --source linkedin --message-id b5' _ "$BA" "$WORK"
 
+# ------------------------------------------------------------------ results_page.py
+R="$(scaffold results)"
+mkdir -p "$R/data"
+# results_csv JSON: write $R's tracker with these rows (date_found 2020-03-02 unless a row says else)
+results_csv() {
+  python3 - "$R/data/applications.csv" "$R/scripts" "$1" <<'EOF'
+import csv, json, sys
+sys.path.insert(0, sys.argv[2])
+from tracker import FIELDS
+with open(sys.argv[1], "w", newline="", encoding="utf-8") as f:
+    w = csv.DictWriter(f, fieldnames=FIELDS, lineterminator="\n")
+    w.writeheader()
+    w.writerows({"date_found": "2020-03-02", **row} for row in json.loads(sys.argv[3]))
+EOF
+}
+# cells TABLE COLUMN FILE: that column's text in every body row of <table id=TABLE>, joined by "|"
+cells() {
+  python3 - "$@" <<'EOF'
+import sys
+from html.parser import HTMLParser
+table, column, path = sys.argv[1:]
+class P(HTMLParser):
+    inside, col, out = False, None, []
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "table": self.inside = a.get("id") == table
+        elif tag == "td" and self.inside and a.get("data-col") == column: self.col = []
+    def handle_endtag(self, tag):
+        if tag == "td" and self.col is not None:
+            self.out.append(" ".join(" ".join(self.col).split())); self.col = None
+    def handle_data(self, data):
+        if self.col is not None: self.col.append(data)
+p = P(); p.feed(open(path, encoding="utf-8").read()); print("|".join(p.out))
+EOF
+}
+RP="$R/scripts/results_page.py"
+PAGE="$WORK/results.html"
+
+results_csv '[
+ {"id": "1", "company": "Low Co", "role": "Analyst", "status": "skipped", "fit_score": "40"},
+ {"id": "2", "company": "Top Co", "role": "AI Engineer", "status": "shortlisted", "fit_score": "91"},
+ {"id": "3", "company": "No Score Co", "role": "Intern", "status": "skipped"},
+ {"id": "4", "company": "Mid Co", "role": "ML Engineer", "status": "shortlisted", "fit_score": "72.5"},
+ {"id": "5", "company": "Nine Co", "role": "Tester", "status": "skipped", "fit_score": "9"}]'
+"$RP" --no-open --date 2020-03-02 --out "$PAGE" >/dev/null 2>&1
+check "results: read jobs, best score first, unscored last" \
+  test "$(cells read company "$PAGE")" = "Top Co|Mid Co|Low Co|Nine Co|No Score Co"
+
+results_csv '[
+ {"id": "1", "company": "Read Co", "role": "AI Engineer", "status": "shortlisted", "fit_score": "80"},
+ {"id": "2", "company": "Board B", "role": "Analyst", "status": "board_only", "fit_score": "30"},
+ {"id": "3", "company": "Board A", "role": "Data Lead", "status": "board_only", "fit_score": "70"},
+ {"id": "4", "company": "Yesterday Co", "role": "AI Engineer", "status": "shortlisted", "date_found": "2020-03-01"},
+ {"id": "5", "company": "Old Board Co", "role": "AI Engineer", "status": "board_only", "date_found": "2020-03-01"},
+ {"id": "6", "company": "Sent Co", "role": "AI Engineer", "status": "sent"},
+ {"id": "7", "company": "Closed Co", "role": "AI Engineer", "status": "closed"}]'
+"$RP" --no-open --date 2020-03-02 --out "$PAGE" >/dev/null 2>&1
+check "results: main table has only that day's shortlisted and skipped rows" \
+  test "$(cells read company "$PAGE")" = "Read Co"
+check "results: board-only rows of that day in the second table, best first" \
+  test "$(cells board company "$PAGE")" = "Board A|Board B"
+results_csv "[{\"id\": \"1\", \"company\": \"Today Co\", \"role\": \"AI Engineer\", \"status\": \"shortlisted\", \"date_found\": \"$TODAY\"}]"
+"$RP" --no-open --out "$PAGE" >/dev/null 2>&1
+check "results: the default date is today" test "$(cells read company "$PAGE")" = "Today Co"
+check "results: a date that is not YYYY-MM-DD is refused" exits 2 "$RP" --no-open --date 2/3/2020 --out "$PAGE"
+check "results: without --out the page goes to data/reports/" sh -c \
+  'out="$("$1" --no-open --date 2020-03-02)" && test "$out" = "$2/data/reports/results-2020-03-02.html" && test -s "$out"' _ "$RP" "$(cd "$R" && pwd -P)"
+
+# links TABLE FILE: "text -> href" of every <a> in that table, joined by "|"
+links_in() {
+  python3 - "$@" <<'EOF'
+import sys
+from html.parser import HTMLParser
+table, path = sys.argv[1:]
+class P(HTMLParser):
+    inside, href, text, out = False, None, "", []
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "table": self.inside = a.get("id") == table
+        elif tag == "a" and self.inside: self.href, self.text = a.get("href"), ""
+    def handle_endtag(self, tag):
+        if tag == "a" and self.href is not None:
+            self.out.append(f"{self.text} -> {self.href}"); self.href = None
+    def handle_data(self, data):
+        if self.href is not None: self.text += data
+p = P(); p.feed(open(path, encoding="utf-8").read()); print("|".join(p.out))
+EOF
+}
+
+results_csv '[
+ {"id": "12", "company": "Acme", "role": "AI Engineer", "status": "shortlisted", "fit_score": "84",
+  "url": "https://jobs.example.org/acme/1?team=ai&lang=en", "reasoning": "Fit: Python match -> apply",
+  "summary": "Builds search tools.", "requirements": "Python; LLMs ; Docker"},
+ {"id": "13", "company": "Beta", "role": "Analyst", "status": "skipped", "fit_score": "50"},
+ {"id": "14", "company": "Example Labs", "role": "ML Engineer", "status": "board_only", "fit_score": "70",
+  "url": "https://wellfound.example.org/jobs/7", "location_remote": "Remote, EU", "source": "wellfound-alert",
+  "reasoning": "Fit: title; Gaps: unknown"},
+ {"id": "15", "company": "Gamma", "role": "Data Lead", "status": "board_only", "fit_score": "60",
+  "url": "in the Wellfound alert of 2020-03-01"}]'
+"$RP" --no-open --date 2020-03-02 --out "$PAGE" >/dev/null 2>&1
+check "results: recommendation follows the status" test "$(cells read recommendation "$PAGE")" = "Apply|Skip"
+check "results: score" test "$(cells read score "$PAGE")" = "84|50"
+check "results: reasoning" test "$(cells read reasoning "$PAGE")" = "Fit: Python match -> apply|"
+check "results: summary" test "$(cells read summary "$PAGE")" = "Builds search tools.|"
+check "results: requirements, one item each" test "$(cells read requirements "$PAGE")" = "Python LLMs Docker|"
+check "results: tracker id of every row" test "$(cells read id "$PAGE")" = "#12|#13"
+check "results: the role links to the ad; no url, no link" \
+  test "$(links_in read "$PAGE")" = "AI Engineer -> https://jobs.example.org/acme/1?team=ai&lang=en"
+check "results: a row without url still names its role" test "$(cells read role "$PAGE")" = "AI Engineer|Analyst"
+check "results: board-only row links its role only to a real url" \
+  test "$(links_in board "$PAGE")" = "ML Engineer -> https://wellfound.example.org/jobs/7"
+check "results: board-only alert note is shown as text" \
+  test "$(cells board where "$PAGE")" = "|in the Wellfound alert of 2020-03-01"
+check "results: board-only fields" test "$(cells board location_remote "$PAGE")/$(cells board source "$PAGE")/$(cells board reasoning "$PAGE")" \
+  = "Remote, EU|/wellfound-alert|/Fit: title; Gaps: unknown|"
+check "results: a column empty in every board-only row is left out" not_contains "$PAGE" 'data-col="salary"'
+
+# the page opens in the default browser: fake opener commands record what they are given
+FAKE="$WORK/openers"; OPENLOG="$WORK/opened.log"; mkdir -p "$FAKE" "$WORK/nothing"
+for name in open xdg-open wslview explorer.exe; do
+  printf '#!/bin/sh\necho "$@" >> "%s"\n' "$OPENLOG" > "$FAKE/$name"; chmod +x "$FAKE/$name"
+done
+: > "$OPENLOG"
+PATH="$FAKE:$PATH" "$RP" --date 2020-03-02 --out "$PAGE" >/dev/null 2>&1
+check "results: the page is opened in the browser" contains "$OPENLOG" "results.html"
+: > "$OPENLOG"
+PATH="$FAKE:$PATH" "$RP" --no-open --date 2020-03-02 --out "$PAGE" >/dev/null 2>&1
+check "results: --no-open opens nothing" test ! -s "$OPENLOG"
+PYBIN="$(python3 -c 'import sys; print(sys.executable)')"
+OUT="$(PATH="$WORK/nothing" "$PYBIN" "$RP" --date 2020-03-02 --out "$PAGE" 2>&1)"; RC=$?
+check "results: without a browser opener the page is still written" test "$RC" -eq 0
+check "results: ... and the user is told to open it" grep -q "Open the file in your browser yourself" <<< "$OUT"
+
+results_csv '[
+ {"id": "1", "company": "<script>alert(1)</script> & \"Co\"", "role": "\"><img src=x>", "status": "shortlisted",
+  "url": "https://example.org/?q=\"><img src=y>", "requirements": "<b>bold</b>"},
+ {"id": "2", "company": "Acme", "role": "Analyst", "status": "skipped", "url": "javascript:alert(1)"}]'
+"$RP" --no-open --date 2020-03-02 --out "$PAGE" >/dev/null 2>&1
+check "results: CSV text shows as written" \
+  test "$(cells read company "$PAGE")" = '<script>alert(1)</script> & "Co"|Acme'
+check "results: CSV text is never markup" sh -c '! grep -q "<img\|<script>alert\|<b>bold" "$1"' _ "$PAGE"
+check "results: only http(s) urls become links" not_contains "$PAGE" 'href="javascript:'
+
+# attrs TABLE FILE: data-id of every Apply button in that table
+apply_ids() {
+  python3 - "$@" <<'EOF'
+import sys
+from html.parser import HTMLParser
+table, path = sys.argv[1:]
+class P(HTMLParser):
+    inside, out = False, []
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "table": self.inside = a.get("id") == table
+        elif tag == "button" and self.inside and a.get("class") == "apply": self.out.append(a.get("data-id"))
+p = P(); p.feed(open(path, encoding="utf-8").read()); print(",".join(p.out))
+EOF
+}
+results_csv '[
+ {"id": "12", "company": "Acme", "role": "AI Engineer", "status": "shortlisted", "fit_score": "84"},
+ {"id": "15", "company": "Beta", "role": "Analyst", "status": "skipped", "fit_score": "50"},
+ {"id": "16", "company": "Gamma", "role": "Data Lead", "status": "board_only", "fit_score": "60"}]'
+"$RP" --no-open --date 2020-03-02 --out "$PAGE" >/dev/null 2>&1
+check "results: an Apply button on every read job" test "$(apply_ids read "$PAGE")" = "12,15"
+check "results: no Apply button on a board-only job" test -z "$(apply_ids board "$PAGE")"
+check "results: a feedback box" contains "$PAGE" '<textarea id="feedback"'
+check "results: a box showing the request" contains "$PAGE" '<textarea id="request" readonly'
+check "results: a Copy request button" contains "$PAGE" '>Copy request</button>'
+check "results: the page loads nothing from elsewhere" sh -c '! grep -q "<link\|src=\|@import\|url(" "$1"' _ "$PAGE"
+check "results: a date without jobs still gives a page" sh -c \
+  '"$1" --no-open --date 2019-01-01 --out "$2" && grep -q "No jobs" "$2"' _ "$RP" "$WORK/empty.html"
+# the message the button copies (run with node when there is one)
+if command -v node >/dev/null 2>&1; then
+  python3 -c 'import re, sys; print(re.search(r"<script>(.*)</script>", open(sys.argv[1]).read(), re.S).group(1))
+print("console.log(requestText(JSON.parse(process.argv[2]), process.argv[3]))")' "$PAGE" > "$WORK/request.js"
+  asks() { node "$WORK/request.js" "$1" "$2"; }
+  check "results: request names the chosen jobs and the feedback" \
+    test "$(asks '["12","15"]' 'fewer agencies')" = "Prepare applications for #12, #15. Feedback: fewer agencies"
+  check "results: request with jobs only" test "$(asks '["12"]' '  ')" = "Prepare applications for #12."
+  check "results: request with feedback only" test "$(asks '[]' ' no junior roles ')" = "Feedback: no junior roles"
+  check "results: nothing chosen, nothing to copy" test -z "$(asks '[]' '')"
+else
+  echo "skip - results: request text (no node)"
+fi
+
 # ------------------------------------------------------------------ ats_jobs.py
 AJ="$S/scripts/ats_jobs.py"
 ats() { "$AJ" --from-dir "$FX" "$@" 2>/dev/null; }

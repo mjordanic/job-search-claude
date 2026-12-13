@@ -247,3 +247,11 @@ Scored from the alert email only. Paste an ad's text to have it scored in full.
    write these lines under `## Sources` at the end of `data/shortlists/YYYY-MM-DD.md`. A source
    that failed or found nothing on this run and in the previous shortlist's `## Sources` is
    named with a suggested replacement; change `sources.md` only when the user agrees.
+10. After the report, ask the user: "Do you want the results page?" A helper does not ask: the
+    conversation that started it does, after every search. A scheduled run skips this step. On
+    yes, run `python3 scripts/results_page.py` (with `--date YYYY-MM-DD` if the search's rows are
+    from an earlier day). It makes the page from that day's rows of `data/applications.csv` and
+    opens it in the user's browser; if it says it could not, give the user the file path. For
+    the page, never open an ad and never search or score again. On the page the user picks jobs,
+    writes feedback and copies a message ("Prepare applications for #12, #15. Feedback: …") to
+    paste here.
