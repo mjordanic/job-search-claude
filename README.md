@@ -6,6 +6,12 @@ profile in the sources you list, scores them, tailors your LaTeX CV and cover le
 emails in Gmail, and fills web application forms. **Claude never sends or submits
 anything: you press Send and Submit.**
 
+**It works only with Claude:** Claude Code or Claude Desktop, signed in to a Claude account
+([What you need](#what-you-need)). It does not run in other agents (Codex, Grok Build, Cursor,
+Gemini CLI, ...), because it relies on Claude's Gmail connector, the Claude in Chrome extension,
+Claude Code helpers (the Agent tool, with Haiku, Sonnet and Opus as model names), `CLAUDE.md` and
+`.claude/settings.json`.
+
 It is meant for any field, location and work mode. So far it has been used by one person, from
 the EU, for remote tech roles; see [Who this is for](#who-this-is-for) for what that means.
 
@@ -115,13 +121,35 @@ Run `python3 scripts/<name>.py --help` for the options.
 
 ## Setup (about 20 minutes)
 
+### What you need
+
+**Required:**
+- [Claude Code](https://claude.com/claude-code) (recommended) or Claude Desktop.
+- A claude.ai account on a paid plan (Pro, Max, Ultra, Team or Enterprise), used to sign in. The
+  free plan does not include Claude Code. Claude Code also runs on an API key or a `claude
+  setup-token` token (`CLAUDE_CODE_OAUTH_TOKEN`), but it then loads no claude.ai connectors (no
+  Gmail) and Chrome integration stays off.
+- The Gmail connector ([step 5](#5-connect-gmail)).
+- LaTeX, Poppler, Python and git ([step 1](#1-install)).
+
+**Optional** ([step 6](#6-optional)):
+- The Claude in Chrome extension, for filling web forms.
+- Claude Desktop, for [scheduled runs](#scheduled-runs).
+- A Telegram MCP server, for notifications. It is optional: without it, the summary is in the
+  scheduled task's own completion notification in Claude Desktop, which needs nothing installed.
+
+No global Claude settings (`~/.claude`) are needed: the project ships its own
+`.claude/settings.json`. Outside this folder you set your git name and email, connect Gmail in your
+claude.ai account and, for web forms, turn on Chrome integration ([step 6](#6-optional)).
+
 Short way: install the tools (step 1), clone (step 2), start `claude` in the folder and say
 **"Set me up."** Claude creates `data/`, asks for your profile in a few rounds, converts your CV
 and tells you what is still missing (`instructions/0_setup.md`). The steps below do the same by hand.
 
 ### 1. Install
 The scripts are bash and Python: use **macOS or Linux** (on Windows, use WSL).
-- [Claude Code](https://claude.com/claude-code) (recommended) or Claude Desktop.
+- [Claude Code](https://claude.com/claude-code) (recommended) or Claude Desktop, signed in with
+  your claude.ai account.
 - LaTeX, so `pdflatex` works in a terminal: macOS `brew install --cask mactex-no-gui`,
   Ubuntu/Debian `sudo apt install texlive-latex-extra texlive-fonts-recommended lmodern`.
 - Poppler (`pdfinfo`, `pdftotext`), used to check the page count and the text layer of every
@@ -181,9 +209,12 @@ signature), copy `templates/*.md` and `templates/cover_letter.tex` into `data/te
 edit them there; `new_application.sh` prefers those copies.
 
 ### 5. Connect Gmail
-Claude Code: add the Gmail connector (claude.ai → Settings → Connectors → Gmail, available
-in Claude Code when you're signed in with the same account). Claude Desktop: Settings →
-Connectors → Gmail. It's used to read job-alert emails and to create drafts.
+Claude Code: add the Gmail connector (claude.ai → Settings → Connectors → Gmail). It appears in
+Claude Code when you're signed in there (`/login`) with the same claude.ai account; it is not
+loaded while an API key such as `ANTHROPIC_API_KEY` is active (`/status` shows which is in use),
+or while a `claude setup-token` token (`CLAUDE_CODE_OAUTH_TOKEN`) is in use.
+Claude Desktop: Settings → Connectors → Gmail. On Team and Enterprise plans an owner has to enable
+Gmail for the organization first. It's used to read job-alert emails and to create drafts.
 
 Note: the Gmail connector rewrites links in drafts into `google.com/url?q=…` redirects.
 Fix those links in Gmail before you press Send; Claude lists the drafts that contain links.
@@ -201,9 +232,13 @@ Fix those links in Gmail before you press Send; Claude lists the drafts that con
   filter there that forwards that board's sender to the connected account. Then add one row
   per board to `data/profile/sources.md` (`alert email: from:<sender>`).
 - **Web forms:** install the [Claude in Chrome](https://claude.com/chrome) extension, ideally
-  in a separate browser profile, and name it under "Pipeline settings" in your profile.
-- **Notifications:** scheduled tasks in Claude Desktop notify the Claude mobile app; a
-  Telegram MCP server also works (`instructions/3_draft_and_notify.md`).
+  in a separate browser profile, and name it under "Pipeline settings" in your profile. In
+  Claude Code, turn on Chrome integration: start with `claude --chrome`, or run `/chrome` and
+  choose to enable it by default. It needs a `/login` with your claude.ai account (not an API key
+  or a `claude setup-token` token) and does not work in WSL.
+- **Notifications:** for [scheduled runs](#scheduled-runs), a Telegram MCP server is optional.
+  Without it, the summary is in the scheduled task's own completion notification in Claude Desktop,
+  which needs nothing installed (`instructions/3_draft_and_notify.md`).
 
 ## How to use
 
@@ -379,7 +414,9 @@ in its own session; the single-conversation route above has not been measured as
   $0.09, form helper about $0.43, the preparing session's share of the form step about $0.28).
   A job the eligibility check stopped before tailoring: $0.06.
 
-Your costs depend on how many alerts, sources and jobs you have.
+Your costs depend on how many alerts, sources and jobs you have. On a Pro, Max or Ultra
+subscription these dollar figures are API-equivalent usage, not a bill: the runs count against your
+plan's limits (usage credits, if you turn them on, are charged).
 
 ### Without helpers (Claude Desktop)
 

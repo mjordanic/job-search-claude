@@ -54,7 +54,7 @@ Folder: data/applications/<…>
 
 Channels, in order of preference:
 1. Telegram, if a Telegram tool is available (bot token configured by the user).
-2. Otherwise the scheduled task's own completion notification (Claude app push): put the
+2. Otherwise the scheduled task's own completion notification in Claude Desktop: put the
    summary as the final message.
 
 ## After the user sends
