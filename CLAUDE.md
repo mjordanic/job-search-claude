@@ -47,6 +47,7 @@ loads the browser tools: a JavaScript-only page goes to a `reader` helper and ev
 | "Read my job alerts" / "search without the alerts today" | one `search` helper | 1b / 1 |
 | "Show the shortlist", "why did #12 score 68?", "skip #12" | main: `tracker.py show`/`set`, `data/shortlists/` | — |
 | "Apply to #12 and Acme", a link, a pasted ad, a company name | `tailoring` helpers, 3–5 jobs each, side by side: step 2, and step 3 for email jobs; they list their form jobs. Then `forms` helpers, one form at a time | 2, 3, 4 |
+| Documents only: "prepare applications for #12 and #15" | `tailoring` helpers as above, told: no draft, no form | 2 |
 | Only a part: "only the CV for #12", "answer these questions for Acme", "prepare, don't draft" | a `tailoring` helper told exactly which parts | 2 (section 0) |
 | The pasted ad text of a `board_only` job | a `search` helper scores it into that row; only then step 2, if they want to apply (without the pasted ad, ask for it and stop) | 1 ("Board-only jobs") |
 | "Make the Gmail drafts" for prepared jobs | a `search` helper | 3 |
@@ -58,6 +59,13 @@ loads the browser tools: a JavaScript-only page goes to a `reader` helper and ev
 The main conversation starts every form helper itself (a helper may be unable to start its
 own). A question a form helper returns goes to the tailoring helper that prepared the job
 (`SendMessage`) to answer in `answers.md`; then the same form helper goes back to fill it.
+
+**One message after the helpers (steps 2–4):** write no per-helper updates. Wait until every
+helper has finished, including form helpers and the questions routed above, then send one
+message grouped by company: what is ready (documents / Gmail draft / form left open before
+Submit), what the user must do, and the questions only they can answer; put a failed or
+unfinished helper under its company. End by saying that all applications are prepared, or
+which are not. Send their answers back to the helper concerned (`SendMessage`).
 
 **Without helpers (Claude Desktop):** one step per session (or after `/clear`), 1b before 1:
 every turn re-reads the whole conversation, and the state is in files, so a new session loses
@@ -133,3 +141,9 @@ data (names, emails, phone numbers, companies applied to).
 ## Reporting
 End every step with a short summary: what was done, file paths, anything that needs the
 user's decision (gaps, missing email, questions you could not answer truthfully).
+The conversation that talks to the user ends it with one line naming the next step and the
+words to say, with real ids (a helper adds none):
+- after a search: pick jobs, e.g. "Prepare applications for #12 and #15";
+- after documents only: "Make the Gmail drafts and fill the forms" (only what these jobs need);
+- after drafts and forms: what the user does: fix links, check, press Send / Submit, then say
+  "sent Acme".
