@@ -1,4 +1,4 @@
-# Step 3: Gmail draft and notification
+# Step 3: Prepare application by email (Gmail draft and notification)
 
 Precondition: application folder complete, `data/applications.csv` status `cv_ready`,
 apply channel = email, and the address is a published one (source noted in `notes.md`).

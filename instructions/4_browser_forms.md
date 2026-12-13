@@ -1,4 +1,4 @@
-# Step 4: Fill web application forms and hand over before Submit
+# Step 4: Prepare application by web form (fill it and hand over before Submit)
 
 Works for company career pages and ATS forms: Greenhouse, Lever, Ashby, Workable,
 Teamtailor, Recruitee, Personio, SmartRecruiters. Workday is slow and has many pages; it needs

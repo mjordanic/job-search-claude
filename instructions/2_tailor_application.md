@@ -1,4 +1,4 @@
-# Step 2: Research the company and tailor the application
+# Step 2: Prepare documents (research the company, tailor the CV, write the letter and answers)
 
 Input: a tracker `#`, a shortlist entry, a job URL, a pasted ad or a company name. Output: an
 application folder with the parts asked for. This session never opens the browser: forms go to
@@ -7,7 +7,7 @@ a helper (`instructions/4_browser_forms.md`), JavaScript-only pages to a `reader
 
 ## 0. Which job, and which parts
 - **Do only what was asked.** "Only the CV", "only the answers to these questions", "a cover
-  letter for Acme", "prepare but don't draft": do those sections (plus section 2, which they
+  letter for Acme", "prepare documents but don't draft": do those sections (plus section 2, which they
   need) and no others; no draft, no form. Write what was left out in `notes.md`. With no such
   limit, do everything the channel needs. A part the user explicitly declines for this
   application ("no cover letter") is not needed: mark it as declined in `notes.md`.
